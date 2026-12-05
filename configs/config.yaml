@@ -1,0 +1,96 @@
+# Cấu hình trung tâm (Single Source of Truth) cho toàn bộ pipeline F0 -> F5
+
+paths:
+  raw_papers: "data/raw/papers_final.jsonl"
+  raw_references: "data/raw/references_final.jsonl"
+  optional_external_papers: null
+  processed_dir: "data/processed"
+  ground_truth_dir: "data/ground_truth"
+  artifacts_dir: "artifacts"
+
+seed: 42
+
+temporal:
+  T_train: 2021
+  T_val: 2023
+  T_obs: 2026
+  f3_eval_years: [2021, 2023, 2026]
+
+f0:
+  min_abstract_len: 20
+  lsh_num_perm: 128
+  lsh_threshold: 0.85
+  abstract_dup_cos: 0.90
+  title_dup_cos: 0.92
+  embedding_backend: "auto"  # "auto" | "specter" | "tfidf_svd"
+  embedding_dim: 128
+  specter_model: "sentence-transformers/allenai-specter"
+  include_external_nodes: false
+
+f1:
+  s1_percentile_thresh: 0.75
+  s2_jaccard_thresh: 0.05
+  s3_term_thresh: 0.10
+  n_folds: 5
+  salience_weights: [0.20, 0.65, 1.00]
+  enable_self_training: false
+
+f3:
+  authority_weights:
+    in_deg: 0.20
+    pagerank: 0.35
+    hits: 0.35
+    kcore: 0.10
+  use_kcore: true
+  foundation_weights:
+    breadth: 0.30
+    longevity: 0.30
+    desc_3hop: 0.20
+    credit_evidence: 0.20
+  window_years: 5
+  survey_prob_thresh: 0.50
+  survey_min_out_deg: 15
+  ml_base_year: 2021
+  ml_target_year: 2024
+
+f2:
+  top_k_retrieval: 250
+  min_path_len: 4
+  max_path_len: 10
+  length_penalty_alpha: 0.7
+  diverse_top_k: 2
+  diverse_node_penalty: 0.7
+  perceptron_epochs: 15
+  perceptron_lr: 0.05
+  perceptron_l2: 0.01
+  min_survey_refs: 15
+
+f4:
+  test_min_year: 2024
+  test_min_refs: 5
+  neg_ratio: [3, 4, 2]
+  channel1_k: 100
+  channel2_k: 100
+  n_anchors: 10
+  ppr_alpha: 0.50
+  ppr_iter: 15
+  lambda_red: 0.20
+  lambda_cov: 0.15
+  top_k_recommend: 10
+
+f5:
+  rrf_top_k: 30
+  tau_rec: 0.45
+  max_seeds: 8
+  ppr_alpha: 0.55
+  ppr_iter: 25
+  cand_top_k: 80
+  context_top_m: 6
+  max_bridge_nodes: 2
+  ltr_params:
+    max_depth: 3
+    num_leaves: 7
+    min_child_samples: 30
+    reg_lambda: 5.0
+    learning_rate: 0.05
+    n_estimators: 100

@@ -1,0 +1,16 @@
+[
+  {
+    "qa_id": "SAMPLE_001",
+    "split": "train",
+    "q_type": "lineage_chain",
+    "question": "Mẫu câu hỏi minh họa: Chuỗi kế thừa ý tưởng từ mô hình A đến mô hình B thay đổi như thế nào?",
+    "filters": {
+      "year_min": 2017,
+      "year_max": 2023,
+      "domain": "NLP"
+    },
+    "gold_paper_ids": [],
+    "gold_edges": [],
+    "reference_answer": "Đây là bản ghi mẫu mô tả schema chuẩn. Vui lòng thay thế bằng 150 câu hỏi thật (100 train/val + 50 test) từ các bài có has_abstract == true."
+  }
+]

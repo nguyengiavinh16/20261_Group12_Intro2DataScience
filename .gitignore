@@ -218,3 +218,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data, intermediate outputs, and artifacts
+data/raw/
+data/processed/*
+!data/processed/.gitkeep
+artifacts/*
+!artifacts/.gitkeep
+models/
+logs/
+*.parquet
+*.npy
+*.npz
