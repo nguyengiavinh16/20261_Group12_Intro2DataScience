@@ -1,0 +1,89 @@
+\section{Thiết kế Thực nghiệm, Giao thức Kiểm định và Trạng thái Triển khai}
+\label{sec:experimental_protocol}
+
+Mục này trình bày cấu hình hệ thống tập trung, cơ chế tương thích môi trường, bộ giao thức đánh giá độc lập trên năm tệp chuẩn vàng (\textit{Ground Truth}), phương pháp kiểm định thống kê và giải thích mô hình, cùng trạng thái kiểm chứng thực tế tính đến thời điểm hiện tại.
+
+\subsection{Cấu hình Trung tâm và Kiến trúc Thực thi}
+Toàn bộ đường ống được điều phối qua giao diện dòng lệnh \texttt{src/run\_pipeline.py} theo đúng thứ tự phụ thuộc $\text{F0} \rightarrow \text{F1} \rightarrow \text{F3} \rightarrow \{\text{F2}, \text{F4}, \text{F5}\}$, sử dụng hạt giống ngẫu nhiên cố định $\texttt{seed} = 42$ và tham số tập trung tại \texttt{configs/config.yaml} (Bảng~\ref{tab:hyperparams}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tổng hợp siêu tham số cốt lõi trong \texttt{configs/config.yaml}.}
+  \label{tab:hyperparams}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llY@{}}
+    \toprule
+    \textbf{Giai đoạn} & \textbf{Tham số cấu hình} & \textbf{Giá trị và ý nghĩa} \\
+    \midrule
+    Temporal & \texttt{T\_train}, \texttt{T\_val}, \texttt{T\_obs} & $2021$, $2023$, $2026$; lát cắt F3: $[2021, 2023, 2026]$. \\
+    F0 & \texttt{lsh\_num\_perm}, \texttt{lsh\_threshold}, \texttt{dup\_cos} & $128$, $0.85$; Cosine $\ge 0.90$ (full) / $0.92$ (title); vector $128$-D. \\
+    F1 & \texttt{s1/s2/s3\_thresh}, \texttt{n\_folds}, \texttt{salience\_weights} & $0.75 / 0.05 / 0.10$; $5$-Fold \texttt{GroupKFold}; $[0.20, 0.65, 1.00]$. \\
+    F3 & \texttt{authority\_weights}, \texttt{foundation\_weights} & $[0.20, 0.35, 0.35, 0.10]$ và $[0.30, 0.30, 0.20, 0.20]$; cửa sổ $5$ năm. \\
+    F2 & \texttt{top\_k\_retrieval}, \texttt{path\_len}, $\alpha$, Perceptron & Top-$250$; $L \in [4, 10]$; $\alpha=0.70$; $15$ epoch ($\eta=0.05, \lambda=0.01$). \\
+    F4 & \texttt{neg\_ratio}, \texttt{ppr\_alpha}, $\lambda_{\text{red}}, \lambda_{\text{cov}}$ & $3:4:2$; $\alpha=0.50$ ($15$ iter); $\lambda_{\text{red}}=0.20, \lambda_{\text{cov}}=0.15$; Top-$10$. \\
+    F5 & \texttt{rrf\_top\_k}, $\tau_{\text{rec}}$, \texttt{ppr\_alpha}, \texttt{ltr\_params} & Top-$30$, $\tau_{\text{rec}}=0.45$ ($\le 8$ seeds); $\alpha=0.55$ ($25$ iter); \texttt{max\_depth=3, reg\_lambda=5.0}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Nhằm bảo đảm tính di động (\textit{portability}) trên các máy trạm không có GPU hoặc thiếu thư viện mở rộng, hệ thống cài đặt cơ chế \textbf{dự phòng tự động thuần NumPy/SciPy/scikit-learn}:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Embedding (F0):} Tự động chuyển từ \texttt{allenai-specter} sang \texttt{TfidfVectorizer(30k) + TruncatedSVD(128)} khi thiếu \texttt{torch} hoặc \texttt{sentence-transformers}.
+  \item \textbf{Truy xuất (F2, F4, F5):} Tự động chuyển từ \texttt{rank\_bm25} sang ma trận thưa TF-IDF SciPy khi $N > 15{,}000$, và từ \texttt{faiss.IndexFlatIP} sang phép nhân ma trận NumPy chuẩn hóa theo lô.
+  \item \textbf{Nối cầu ngữ cảnh (F5):} Hỗ trợ \texttt{pcst\_fast} và fallback sang thuật toán đường đi ngắn nhất có trọng số chi phí cực tiểu trên NetworkX.
+\end{itemize}
+
+\subsection{Giao thức Chuẩn vàng Độc lập (Independent Ground Truth)}
+Để loại bỏ nguy cơ tự kiểm chứng vòng lặp trên nhãn tự động (\textit{Silver Labels}), thư mục \texttt{data/ground\_truth/} định nghĩa năm tệp chuẩn vàng độc lập cho F1, F3 và F5 (Bảng~\ref{tab:ground_truth_protocol}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Giao thức đánh giá độc lập trên năm tập chuẩn vàng trong \texttt{data/ground\_truth/}.}
+  \label{tab:ground_truth_protocol}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llL{3.8cm}Y@{}}
+    \toprule
+    \textbf{Mô-đun} & \textbf{Tệp chuẩn vàng} & \textbf{Quy mô \& Quy cách} & \textbf{Thước đo đánh giá chính} \\
+    \midrule
+    F1 & \texttt{f1\_edge\_audit\_gold.csv} & 210--500 cạnh phân tầng; 2 người gán nhãn độc lập & Cohen's $\kappa \ge 0.80$ \cite{cohen1960coefficient}; Macro-F1 (bản đủ và bản che \texttt{E2, E6, E10}). \\
+    F3 (Tầng 1) & \texttt{f3\_tot\_awards.csv} & $\sim$80--150 bài giải \textit{Test-of-Time} (NeurIPS, ICML, CVPR, ICCV, ACL, SIGKDD) & Recall@100, Recall@500, MRR, Mean Percentile Rank trên $S_{\text{seminal}}$ và $S_{\text{seminal\_cohort}}$. \\
+    F3 (Tầng 2) & \texttt{f3\_best\_papers.csv} & Best / Outstanding Papers giai đoạn 2014--2021 & NDCG@20, Recall@50, Mean Cohort Percentile trên $S_{\text{window}}$. \\
+    F3 (Tầng 3) & \texttt{f3\_oral\_vs\_poster.csv} & Nhãn Oral/Highlight/Spotlight vs. Poster (2018--2021) & ROC-AUC và Mann-Whitney U test \cite{mann1947test} trong từng cặp $(\text{venue}, \text{year})$. \\
+    F5 & \texttt{f5\_multihop\_qa\_150.json} & 150 câu (100 Train/Val + 50 Test), đủ 4 dạng, 100\% \texttt{has\_abstract} & Recall@6, NDCG@6, ALCE Citation F1, Hallucination Rate. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Thiết kế Ablation Study, Kiểm định Thống kê và Giải thích SHAP}
+Sổ tay \texttt{notebooks/01\_ablation\_and\_wilcoxon.ipynb} cùng \texttt{src/utils/eval\_utils.py} chuẩn hóa ba phép kiểm chứng khoa học bắt buộc trước khi công bố kết quả toàn tập:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Nghiên cứu cắt bỏ thành phần (\textit{Ablation Study}):} Đo độ sụt giảm hiệu năng khi loại bỏ từng trụ cột, cụ thể: (a) F3 có \texttt{use\_kcore = true} so với \texttt{false}; (b) F4/F5 sử dụng đầy đủ đặc trưng F1/F3 so với baseline RRF thuần túy; và (c) F5 Regularized LightGBM LTR so với mô hình tuyến tính điều chuẩn \texttt{LogisticRegression(C=0.2)}.
+  \item \textbf{Kiểm định phi tham số Wilcoxon Signed-Rank \cite{wilcoxon1945individual}:} Kiểm định một phía (\texttt{alternative="greater"}) trên vector điểm từng truy vấn giữa mô hình đề xuất và mô hình nền để xác nhận cải thiện có ý nghĩa thống kê ($p < 0.05$ và $p < 0.01$).
+  \item \textbf{Giải thích mô hình bằng SHAP \cite{lundberg2017unified}:} Sử dụng \texttt{shap.TreeExplainer} trên mô hình cây LightGBM để định lượng đóng góp biên của từng nhóm đặc trưng (ngữ nghĩa, cấu trúc Ego-PPR, F1 salience, F3 foundational) và kiểm tra tính hợp lý vật lý--học thuật của mô hình.
+\end{enumerate}
+
+\subsection{Trạng thái Kiểm chứng Thực tế Hiện tại}
+Tính đến thời điểm báo cáo, toàn bộ mã nguồn các mô-đun F0--F5 và bài kiểm thử tự động đã được hoàn thiện và kiểm chứng qua hai cấp độ thực nghiệm thật (Bảng~\ref{tab:verification_status}):
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Kiểm thử tích hợp đầu--cuối (\textit{End-to-End Smoke Test}):} Thực thi bằng \texttt{pytest tests/test\_pipeline\_smoke.py -v} trên môi trường Python 3.10 với tập dữ liệu tổng hợp 56 bài báo mô phỏng đầy đủ các tình huống biên: chu trình trích dẫn cùng năm, bài báo \textit{title-only}, bài thiếu danh sách tham khảo, bài tổng quan Survey, cắt lát mốc năm 2021/2023/2026, bản thảo Cold-Start năm 2024--2025 và hậu kiểm trích dẫn ALCE. Kết quả đạt \textbf{PASSED 100\%}, khẳng định toàn bộ đường ống $\text{F0} \rightarrow \text{F1} \rightarrow \text{F3} \rightarrow \{\text{F2}, \text{F4}, \text{F5}\}$ kết nối chính xác, bảo toàn \texttt{NaN}, xóa Survey ở F2 và cô lập nút \textit{title-only} ở F5.
+  \item \textbf{Chạy thử nghiệm trên dữ liệu thật (500 dòng đầu JSONL):} Giai đoạn F0 đã được chạy kiểm chứng trực tiếp trên 500 bản ghi đầu của \texttt{papers\_final.jsonl} và \texttt{references\_final.jsonl}, thu được \textbf{500} bài báo, \textbf{94} cạnh trích dẫn nội bộ, phát hiện và loại bỏ thành công \textbf{2} cạnh chu trình cùng năm bằng Tarjan SCC để xuất \textbf{92} cạnh DAG chuẩn xác cùng đầy đủ các tệp Parquet và ma trận embedding \texttt{.npy}.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tổng hợp trạng thái kiểm chứng kỹ thuật và lộ trình điền kết quả toàn tập (130{,}694 bài báo).}
+  \label{tab:verification_status}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lcccY@{}}
+    \toprule
+    \textbf{Mô-đun} & \textbf{Mã nguồn} & \textbf{Smoke Test} & \textbf{Pilot / Full Data} & \textbf{Chỉ số chờ ghi nhận trên Full Data} \\
+    \midrule
+    F0: Tiền xử lý \& DAG & Hoàn thiện & PASSED & Pilot 500 dòng: 94 $\rightarrow$ 92 cạnh DAG & Thống kê khử trùng lặp LSH, số cạnh cắt Tarjan trên 2.47M cạnh. \\
+    F1: Vai trò \& Salience & Hoàn thiện & PASSED & Chờ chạy F0 full & OOF Macro-F1, Val Brier Score, Gold Audit $\kappa$ \& Non-Overlapping F1. \\
+    F3: Công trình Nền tảng & Hoàn thiện & PASSED & Chờ chạy F1 full & Recall@100/500 (ToT), NDCG@20 (Best), ROC-AUC \& $p$-value (Oral/Poster), ML vs. Manual. \\
+    F2: Đường đi Tiến hóa & Hoàn thiện & PASSED & Chờ chạy F3 full & Milestone Recall/F1 trên 30--50 Survey và trọng số Perceptron. \\
+    F4: Gợi ý Bản nháp & Hoàn thiện & PASSED & Chờ chạy F3 full & Recall@10/20, NDCG@10, MRR và Wilcoxon $p$-value vs. RRF. \\
+    F5: Multi-Hop Graph-RAG & Hoàn thiện & PASSED & Chờ chạy F3 full & Recall@6, NDCG@6 (LGB vs. Linear), ALCE Citation F1, Hallucination Rate. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

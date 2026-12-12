@@ -1,0 +1,334 @@
+\section{Phương pháp luận (Methodology -- Các Mô-đun F1--F5)}
+\label{sec:methodology}
+
+Mục này trình bày chi tiết cơ sở toán học, cấu trúc đặc trưng và giải thuật của năm mô-đun cốt lõi vận hành trên kho dữ liệu chuẩn từ F0: mô-đun phân loại vai trò và độ mạnh cạnh \textbf{F1}, mô-đun định lượng công trình nền tảng \textbf{F3}, mô-đun trích xuất chuỗi tiến hóa \textbf{F2}, mô-đun gợi ý trích dẫn khởi động lạnh \textbf{F4} và mô-đun hỏi đáp đồ thị đa bước \textbf{F5}.
+
+% ==============================================================================
+% 3.1. GIAI ĐOẠN F1
+% ==============================================================================
+\subsection{Giai đoạn F1: Phân loại Vai trò Bài báo và Độ mạnh Kế thừa Cạnh}
+\label{subsec:f1}
+
+Trong mạng lưới trích dẫn, việc coi mọi cạnh có trọng số đồng nhất bằng 1 làm lẫn lộn giữa trích dẫn xã giao (\textit{Background}) và trích dẫn kế thừa cốt lõi (\textit{Core\_Extends}). Mô-đun \textbf{F1} (\texttt{src/f1\_salience\_roles.py}) giải quyết bài toán này qua hai nhánh F1-A và F1-B với quy trình huấn luyện Out-of-Fold (OOF) nghiêm ngặt.
+
+\subsubsection{F1-A: Phân loại Bài báo Tổng quan và Đa nhãn Lĩnh vực}
+Với mỗi đỉnh $v \in V$, hệ thống trích xuất 12 đặc trưng đỉnh (\texttt{N1..N12}) mô tả cấu trúc cục bộ, độ dài văn bản, đa dạng lĩnh vực trích dẫn và dấu hiệu ngôn ngữ tổng quan (Bảng~\ref{tab:f1_node_features}). Các giá trị thiếu (\texttt{N1} khi \texttt{has\_refs = False}, \texttt{N6} khi \texttt{has\_abstract = False}, \texttt{N8} khi không có tài liệu tham khảo) được giữ nguyên là \texttt{NaN}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Danh sách 12 đặc trưng đỉnh (\texttt{N1..N12}) trong nhánh F1-A.}
+  \label{tab:f1_node_features}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llY@{}}
+    \toprule
+    \textbf{Mã} & \textbf{Tên cột} & \textbf{Định nghĩa toán học và xử lý khuyết thiếu} \\
+    \midrule
+    \texttt{N1} & \texttt{out\_deg\_refs} & Số tài liệu tham khảo \textit{in-corpus} $|\mathcal{R}(v)|$ nếu $\texttt{has\_refs}(v)=1$, ngược lại là \texttt{NaN}. \\
+    \texttt{N2} & \texttt{in\_deg\_hist} & Bậc vào lịch sử tính riêng trên tập cạnh có hai đầu mút $y \le T_{\text{train}}$. \\
+    \texttt{N3} & \texttt{in\_deg\_log} & $\ln(1 + d_{\text{in}}^{\text{all}}(v))$ trên $G_{\text{flow}}$. \\
+    \texttt{N4} & \texttt{out\_child\_log} & $\ln(1 + d_{\text{out}}^{\text{all}}(v))$ số bài con trích dẫn $v$ trên $G_{\text{flow}}$. \\
+    \texttt{N5} & \texttt{title\_len} & Số từ trong tiêu đề bài báo. \\
+    \texttt{N6} & \texttt{abs\_len} & Số từ trong tóm tắt nếu $\texttt{has\_abstract}(v)=1$, ngược lại là \texttt{NaN}. \\
+    \texttt{N7} & \texttt{ref\_domain\_div} & Số lượng lĩnh vực khác nhau (trong 6 lĩnh vực) xuất hiện trong $\mathcal{R}(v)$. \\
+    \texttt{N8} & \texttt{ref\_cos\_mean} & Trung bình $\langle \tilde{\mathbf{e}}_v, \tilde{\mathbf{e}}_r \rangle$ với $r \in \mathcal{R}(v)$, hoặc \texttt{NaN} nếu $\mathcal{R}(v)=\emptyset$. \\
+    \texttt{N9} & \texttt{title\_survey\_cue} & Cờ nhị phân biểu thức chính quy nhận diện từ khóa Survey trên tiêu đề. \\
+    \texttt{N10} & \texttt{abs\_survey\_cue} & Cờ nhị phân cụm từ tổng quan trong tóm tắt (chỉ xét khi $\texttt{has\_abstract}=1$). \\
+    \texttt{N11} & \texttt{has\_abstract} & Cờ nhị phân nhận thức khuyết thiếu $\mathbb{I}[\texttt{has\_abstract}(v)]$. \\
+    \texttt{N12} & \texttt{year\_norm} & Chuẩn hóa năm xuất bản $(y_v - 2010) / 16.0$. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Trên tập huấn luyện lịch sử $y_v \le T_{\text{train}} = 2021$, hệ thống sử dụng 7 bộ phân loại nhị phân LightGBM \cite{ke2017lightgbm} theo cơ chế 5-Fold \texttt{StratifiedKFold} để sinh xác suất ngoài mẫu cho nhãn bài tổng quan ($P_{\text{survey}}^{\text{OOF}}$) và 6 lĩnh vực (\texttt{CV}, \texttt{NLP}, \texttt{RL}, \texttt{Graph}, \texttt{Theory}, \texttt{Multimodal}). Các bài báo có $y_v > T_{\text{train}}$ được dự đoán bằng trung bình xác suất của 5 mô hình fold, bảo đảm mọi mô-đun hạ nguồn không tiếp xúc với xác suất khớp quá mức trên tập huấn luyện.
+
+\subsubsection{F1-B: Tam giác hóa Tín hiệu, Nhãn Silver Thích ứng và LightGBM GroupKFold}
+Để khắc phục việc thiếu nhãn gán tay quy mô hàng triệu cạnh, F1-B xây dựng nhãn giả lập chất lượng cao (\textit{Silver Label}) thông qua cơ chế tam giác hóa (\textit{Triangulation}) từ ba tín hiệu trực giao trên mỗi cạnh $(u_{\text{old}} \rightarrow v_{\text{new}}) \in E_{\text{flow}}$:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Tín hiệu xếp hạng tương đồng cục bộ ($\sigma_1$):} Trong danh sách tham khảo của bài mới $v$, tính phân vị tương đồng Cosine của bài cũ $u$ so với các tài liệu tham khảo khác của $v$. Tín hiệu bật ($\sigma_1 = 1$) khi $\text{pct}_v(u) \ge \tau_{s1} = 0.75$ (luôn khả dụng nhờ vector tiêu đề dự phòng).
+  \item \textbf{Tín hiệu ghép đôi thư mục ($\sigma_2$):} Đo độ chồng lấn danh sách tài liệu tham khảo chung giữa hai bài (Bibliographic Coupling):
+  \begin{equation}
+    J_{\text{bib}}(u, v) = \frac{|\mathcal{R}(u) \cap \mathcal{R}(v)|}{|\mathcal{R}(u) \cup \mathcal{R}(v)|}, \qquad
+    \sigma_2 = \mathbb{I}\big[J_{\text{bib}}(u, v) \ge \tau_{s2} = 0.05\big].
+  \end{equation}
+  Tín hiệu này chỉ khả dụng ($s_{2,\text{avail}} = 1$) khi cả $u$ và $v$ đều có $\texttt{has\_refs}=1$ và $|\mathcal{R}| > 0$; ngược lại $\sigma_2 = 0$, $s_{2,\text{avail}} = 0$ và các đặc trưng tương ứng giữ nguyên \texttt{NaN}.
+  \item \textbf{Tín hiệu kế thừa thuật ngữ ($\sigma_3$):} Đo tỷ lệ trùng lặp trên tập 12 cụm từ khóa đặc trưng $\text{KP}(\cdot)$:
+  \begin{equation}
+    J_{\text{term}}(u, v) = \frac{|\text{KP}(u) \cap \text{KP}(v)|}{|\text{KP}(u) \cup \text{KP}(v)|}, \qquad
+    \sigma_3 = \mathbb{I}\big[J_{\text{term}}(u, v) \ge \tau_{s3} = 0.10\big].
+  \end{equation}
+\end{enumerate}
+
+Gọi $n_{\text{avail}} = 2 + s_{2,\text{avail}}$ là số tín hiệu khả dụng và $n_{\text{pos}} = \sigma_1 + \sigma_2 + \sigma_3$ là số tín hiệu dương. Nhãn Silver 3 lớp $y_{\text{silver}} \in \{0, 1, 2\}$ được gán thích ứng theo quy tắc:
+\begin{equation}
+  y_{\text{silver}}(u, v) =
+  \begin{cases}
+    2 \;\;(\text{\textit{Core\_Extends}}), & \text{nếu } n_{\text{avail}} \ge 2 \;\land\; n_{\text{pos}} \ge 2, \\
+    1 \;\;(\text{\textit{Compares}}), & \text{nếu } n_{\text{pos}} \ge 1 \text{ (và không đạt lớp 2)}, \\
+    0 \;\;(\text{\textit{Background}}), & \text{nếu } n_{\text{pos}} = 0.
+  \end{cases}
+\end{equation}
+
+Tiếp theo, hệ thống trích xuất 15 đặc trưng cạnh (\texttt{E1..E15}) liệt kê trong Bảng~\ref{tab:f1_edge_features}. Điểm then chốt trong thiết kế là \textbf{bảo toàn nguyên bản giá trị khuyết \texttt{NaN}} tại \texttt{E5} (khi một trong hai bài thiếu tóm tắt) và \texttt{E10, E11} (khi thiếu danh sách tham khảo), cho phép cây quyết định LightGBM học hướng rẽ mặc định tối ưu cho dữ liệu khuyết thay vì bị đánh lừa bởi giá trị 0 nhân tạo.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Danh sách 15 đặc trưng cạnh (\texttt{E1..E15}) của bộ phân loại LightGBM F1-B.}
+  \label{tab:f1_edge_features}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llL{2.5cm}Y@{}}
+    \toprule
+    \textbf{Mã} & \textbf{Tên cột} & \textbf{Khuyết thiếu} & \textbf{Ý nghĩa và công thức} \\
+    \midrule
+    \texttt{E1} & \texttt{cosine} & Không & Tích vô hướng $\langle \tilde{\mathbf{e}}_u, \tilde{\mathbf{e}}_v \rangle$. \\
+    \texttt{E2} & \texttt{s1\_ref\_pct} & Không & Phân vị Cosine của $u$ trong $\mathcal{R}(v)$. \\
+    \texttt{E3} & \texttt{delta\_year} & Không & Độ trễ xuất bản $\Delta t = y_v - y_u \ge 0$. \\
+    \texttt{E4} & \texttt{same\_venue} & Không & $\mathbb{I}[\text{venue}(u) = \text{venue}(v)]$. \\
+    \texttt{E5} & \texttt{role\_split} & \textbf{Giữ \texttt{NaN}} & Jaccard giữa $\text{method}(u)$ và $\text{problem}(v) \cup \text{method}(v)$ nếu cả hai có tóm tắt. \\
+    \texttt{E6} & \texttt{term\_overlap} & Không & Độ chồng lấn cụm từ khóa $J_{\text{term}}(u, v)$. \\
+    \texttt{E7} & \texttt{old\_in\_deg\_log} & Không & $\ln(1 + d_{\text{in}}(u))$ của bài cũ. \\
+    \texttt{E8} & \texttt{new\_out\_deg\_log} & Không & $\ln(1 + d_{\text{out}}(v))$ của bài mới. \\
+    \texttt{E9} & \texttt{old\_p\_survey} & Không & Xác suất $P_{\text{survey}}^{\text{OOF}}(u)$ từ F1-A. \\
+    \texttt{E10} & \texttt{bib\_jaccard} & \textbf{Giữ \texttt{NaN}} & $J_{\text{bib}}(u, v)$ nếu cả hai bài có $\texttt{has\_refs}=1$. \\
+    \texttt{E11} & \texttt{bib\_shared} & \textbf{Giữ \texttt{NaN}} & Số tham khảo chung $|\mathcal{R}(u) \cap \mathcal{R}(v)|$. \\
+    \texttt{E12} & \texttt{new\_p\_survey} & Không & Xác suất $P_{\text{survey}}^{\text{OOF}}(v)$ từ F1-A. \\
+    \texttt{E13} & \texttt{hop2\_support} & Không & Số bài trung gian $z$ tạo tam giác $u \rightarrow z \rightarrow v$. \\
+    \texttt{E14} & \texttt{domain\_sim} & Không & Cosine giữa vector xác suất 6 lĩnh vực OOF của $u$ và $v$. \\
+    \texttt{E15} & \texttt{n\_avail\_signals} & Không & Số lượng tín hiệu khả dụng ($2$ hoặc $3$). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Mô hình đa lớp LightGBM (\texttt{num\_class = 3}, \texttt{n\_estimators = 100}, \texttt{num\_leaves = 15}, \texttt{lr = 0.05}) được huấn luyện trên các cạnh có $y_v \le T_{\text{train}}$ bằng chiến lược \textbf{5-Fold \texttt{GroupKFold} gom nhóm theo bài cũ \texttt{src\_old}}. Việc gom nhóm theo \texttt{src\_old} bảo đảm các cạnh xuất phát từ cùng một bài báo nguồn không bao giờ xuất hiện đồng thời ở tập train và validation trong cùng một fold. Đầu ra xác suất OOF $\mathbf{p}(u, v) = (p_0, p_1, p_2)$ được quy đổi thành trọng số độ mạnh kế thừa liên tục:
+\begin{equation}
+  w_{\text{salience}}^{\text{OOF}}(u, v) = 0.20\,p_0 + 0.65\,p_1 + 1.00\,p_2,
+\end{equation}
+đồng thời tập cạnh lõi $G_{\text{core}}$ được xác định bởi $\texttt{is\_strong\_edge} = (\hat{y}_{\text{OOF}} = 2) \lor (y_{\text{silver}} = 2)$. Để chứng minh mô hình thực sự học được cấu trúc kế thừa chứ không học thuộc công thức tạo nhãn $y_{\text{silver}}$, hệ thống tích hợp \textbf{Non-Overlapping Feature Test} loại bỏ ba đặc trưng trùng công thức (\texttt{E2, E6, E10}) và đánh giá lại trên tập nhãn tay Gold Audit (\texttt{f1\_edge\_audit\_gold.csv}).
+
+% ==============================================================================
+% 3.2. GIAI ĐOẠN F3
+% ==============================================================================
+\subsection{Giai đoạn F3: Định lượng Công trình Nền tảng và Dự báo Tăng trưởng}
+\label{subsec:f3}
+
+Một bài báo có tổng trích dẫn cao chưa chắc là công trình khai sinh hướng nghiên cứu; nó có thể chỉ là một bài tổng quan phổ thông hoặc công cụ kỹ thuật mới ra mắt. Mô-đun \textbf{F3} (\texttt{src/f3\_foundational.py}) tách biệt khái niệm \textbf{Uy tín (\textit{Authority})} và \textbf{Tính nền tảng (\textit{Foundation})} trên đồ thị cắt lát nghiêm ngặt theo năm quan sát $T \in \{2021, 2023, 2026\}$.
+
+\subsubsection{Đồ thị Lát cắt Thời gian và Chuẩn hóa Phân vị}
+Tại mỗi mốc $T$, hàm \texttt{filter\_graph\_by\_year} chỉ giữ lại tập đỉnh $V^{(T)} = \{v \in V \mid y_v \le T\}$ và các cạnh có cả hai đầu mút nằm trong $V^{(T)}$, tạo nên đồ thị con $G_{\text{cite}}^{(T)}$ và $G_{\text{flow}}^{(T)}$. Ký hiệu $\Pi(\mathbf{x}) \in [0, 1]$ là toán tử chuẩn hóa phân vị trung bình trên $M = |V^{(T)}|$ đỉnh:
+\begin{equation}
+  \Pi(x_v) = \frac{\text{rank}_{\text{avg}}(x_v) - 1}{\max(1, M - 1)}.
+\end{equation}
+
+\subsubsection{Khung Điểm Uy tín (Authority) và Nền tảng (Foundation)}
+Toàn bộ các phép toán ma trận đồ thị được thực thi trên cấu trúc thưa CSR (\texttt{src/utils/graph\_utils.py}) nhằm tối ưu bộ nhớ và tốc độ trên hàng triệu cạnh:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Điểm Uy tín $A(v, T)$:} Kết hợp bốn thước đo cấu trúc trên $G_{\text{cite}}^{(T)}$:
+  \begin{equation}
+    A(v, T) = 0.20\,\Pi\!\big(\ln(1 + d_{\text{in}}^{(T)}(v))\big) + 0.35\,\Pi\!\big(\text{PR}^{(T)}(v)\big) + 0.35\,\Pi\!\big(\text{HITS}_{\text{auth}}^{(T)}(v)\big) + 0.10\,\Pi\!\big(k\text{-core}^{(T)}(v)\big),
+  \end{equation}
+  trong đó PageRank \cite{page1999pagerank} chạy với hệ số tắt dần $\alpha = 0.85$ (tối đa 50 vòng lặp, có xử lý phân phối lại khối lượng đỉnh treo \textit{dangling nodes}), HITS Authority \cite{kleinberg1999authoritative} chạy tối đa 30 vòng lặp, và $k$-core \cite{batagelj2003kcore} được tính trên đồ thị vô hướng không tự cạnh.
+
+  \item \textbf{Điểm Nền tảng $F(v, T)$:} Đo sức sống lâu dài và chiều sâu kế thừa tri thức:
+  \begin{equation}
+    F(v, T) = 0.30\,\Pi(\text{breadth}_v^{(T)}) + 0.30\,\Pi(\text{longevity}_v^{(T)}) + 0.20\,\Pi\!\big(\ln(1 + \text{desc\_3hop}_v^{(T)})\big) + 0.20\,\Pi\!\big(\ln(1 + \text{credit\_ev}_v^{(T)})\big),
+  \end{equation}
+  với các thành phần:
+  \begin{itemize}
+    \item $\text{breadth}_v^{(T)}$: số lượng hội nghị/tạp chí phân biệt trích dẫn $v$ (đo độ lan tỏa liên cộng đồng).
+    \item $\text{longevity}_v^{(T)} = \max(0, \max_{(u \rightarrow v) \in E_{\text{cite}}^{(T)}} y_u - y_v)$: tuổi thọ trích dẫn tính đến mốc $T$.
+    \item $\text{desc\_3hop}_v^{(T)}$: số lượng hậu duệ phân biệt có thể đi tới trong phạm vi 3 bước trên đồ thị cạnh mạnh $G_{\text{core}}^{(T)}$.
+    \item $\text{credit\_ev}_v^{(T)} = \sum_{(v \rightarrow u) \in E_{\text{flow}}^{(T)}} w_{\text{salience}}^{\text{OOF}}(v, u)$: tổng trọng số bằng chứng kế thừa từ F1, giúp khắc phục điểm mù đối với $20.1\%$ bài báo có $\text{desc\_3hop} = 0$ nhưng vẫn mang đóng góp phương pháp liên tục.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{Khử Thiên lệch Survey, Chuẩn hóa Nhóm năm và Ánh xạ sang F4/F5}
+Một bài báo bị gắn cờ tổng quan nếu $P_{\text{survey}}^{\text{OOF}}(v) \ge 0.50$ hoặc tiêu đề khớp mẫu tổng quan kèm bậc ra $d_{\text{out}}^{(T)}(v) \ge 15$. Khi đó, điểm nền tảng tổng hợp chịu hệ số phạt $0.50$ để tránh bài Survey chiếm chỗ của công trình nghiên cứu gốc:
+\begin{equation}
+  S_{\text{seminal}}(v, T) = \big(0.50\,A(v, T) + 0.50\,F(v, T)\big) \times
+  \begin{cases}
+    0.50, & \text{nếu } \text{is\_survey}(v) = \text{True}, \\
+    1.00, & \text{ngược lại}.
+  \end{cases}
+\end{equation}
+Nhằm loại bỏ lợi thế tuổi đời của các bài báo xuất bản sớm (2010--2014) so với các bài mới hơn (2020--2023), hệ thống tính hai chỉ số chuẩn hóa theo nhóm năm sinh (\textit{cohort}) và cửa sổ thời gian $W = 5$ năm:
+\begin{align}
+  S_{\text{seminal\_cohort}}(v, T) &= \Pi_{\{u \in V^{(T)} \mid y_u = y_v\}}\!\big(S_{\text{seminal}}(v, T)\big), \\
+  S_{\text{window}}(v, T) &= \big[0.60\,\Pi\big(\ln(1 + d_{\text{in, win}}^{(T)}(v))\big) + 0.40\,S_{\text{seminal\_cohort}}(v, T)\big] \times \gamma_{\text{survey}}(v),
+\end{align}
+trong đó $d_{\text{in, win}}^{(T)}(v)$ chỉ đếm trích dẫn nhận được trong 5 năm đầu ($y_u \le y_v + 5$) và $\gamma_{\text{survey}} \in \{0.50, 1.00\}$. Các bảng \texttt{f3\_scores\_\{2021,2023,2026\}.parquet} ánh xạ trực tiếp sang mô-đun hạ nguồn: $S_{\text{window}}(v, T) \mapsto \texttt{c12}$ (F4), \texttt{r12} (F5) và $S_{\text{seminal\_cohort}}(v, T) \mapsto \texttt{c13}$ (F4), \texttt{r13} (F5).
+
+\subsubsection{Nhánh Học máy Dự báo Tăng trưởng Tương lai ($2021 \rightarrow 2024$)}
+Để đối chứng công thức trọng số chuyên gia với mô hình học có giám sát, F3 huấn luyện nhánh dự báo tăng trưởng trích dẫn sau 3 năm ($T_{\text{base}}=2021 \rightarrow T_{\text{target}}=2024$). Biến mục tiêu là mức tăng trưởng logarit:
+\begin{equation}
+  \Delta y_v = \ln\!\big(1 + \text{Cit}_{2024}(v)\big) - \ln\!\big(1 + \text{Cit}_{2021}(v)\big).
+\end{equation}
+Từ 12 đặc trưng tại năm gốc 2021 (8 chỉ số thành phần của $A$ và $F$, $A_{\text{score}}$, $F_{\text{score}}$, vận tốc trích dẫn 1 năm gần nhất $\texttt{cit\_vel\_1y}$ và tuổi bài báo $\texttt{age\_at\_base}$), hai mô hình \textbf{LightGBM Huber Regressor} và \textbf{LightGBM LambdaMART} (xếp hạng nhóm đột phá Top-10\% tăng trưởng) được đánh giá trên nửa tập bài báo mới hơn theo chỉ số $\text{NDCG}@20$ và so sánh trực tiếp với $S_{\text{seminal\_cohort}}$.
+
+% ==============================================================================
+% 3.3. GIAI ĐOẠN F2
+% ==============================================================================
+\subsection{Giai đoạn F2: Trích xuất Chuỗi Tiến hóa Tri thức trên DAG}
+\label{subsec:f2}
+
+Mô-đun \textbf{F2} (\texttt{src/f2\_lineage\_dag.py}) giải bài toán tái dựng lịch sử phát triển của một chủ đề khoa học dưới dạng chuỗi $L \in [4, 10]$ bài báo cột mốc theo thứ tự thời gian trên $G_{\text{flow}}$.
+
+\subsubsection{Cô lập Bài Tổng quan và Xây dựng Đồ thị con Chủ đề có Cầu nối 2-Hop}
+Hệ thống trích xuất các chủ đề chuẩn từ những bài Survey có bậc vào \textit{in-corpus} $\ge 15$ (ví dụ tiêu đề \textit{``A Survey of Vision Transformers''} $\rightarrow$ truy vấn \textit{``Vision Transformers''}). Quy tắc chống gian lận bắt buộc là \textbf{xóa hoàn toàn đỉnh Survey $S_i$ (\texttt{masked\_node\_idx})} khỏi cả chỉ mục tìm kiếm lẫn đồ thị con trước khi tìm đường.
+
+Quy trình dựng đồ thị con $G_{\text{sub}}$ gồm 3 bước:
+\begin{enumerate}[leftmargin=*]
+  \item Truy xuất Top-250 đỉnh hạt giống $V_{\text{seed}}$ bằng hợp nhất thứ hạng nghịch đảo \textbf{RRF} \cite{cormack2009reciprocal} ($k=60$) từ \texttt{SimpleBM25} \cite{robertson2009bm25} và \texttt{DenseVectorIndex}.
+  \item Bổ sung đỉnh cầu nối 1-hop $z \neq S_i$ trên $G_{\text{flow}}$ thỏa mãn tồn tại $u, v \in V_{\text{seed}}$ sao cho $u \rightarrow z \rightarrow v$.
+  \item \textbf{Mở rộng cầu nối 2-hop chống đứt gãy:} Nếu đường đi dài nhất trên $G_{\text{sub}}$ nhỏ hơn $L_{\min}=4$, thuật toán duyệt các đường đi độ dài 2--3 trên đồ thị cạnh mạnh $G_{\text{core}}$ ($u \rightarrow z_1 \rightarrow z_2$ với $u, z_2 \in V_{\text{seed}}$, hoặc $u \rightarrow z_1 \rightarrow z_2 \rightarrow v$ với $u, v \in V_{\text{seed}}$) để kết nối các nhánh bị rời rạc.
+\end{enumerate}
+
+\subsubsection{Log-SPC, Hàm Thế năng 7 Chiều và Giải thuật DAG-Viterbi}
+Để đo tầm quan trọng của một cạnh $(u, v)$ như trục xương sống lưu thông trong $G_{\text{sub}}$, F2 sử dụng chỉ số \textit{Search Path Count} (SPC) \cite{hummon1989connectivity} nhưng tính hoàn toàn trong không gian logarit theo thứ tự topo để tránh tràn số mũ:
+\begin{equation}
+  \log N^-(v) = \bigoplus_{u \in \mathcal{N}^-(v)} \log N^-(u), \qquad
+  \log N^+(u) = \bigoplus_{v \in \mathcal{N}^+(u)} \log N^+(v),
+\end{equation}
+trong đó $a \oplus b = \ln(e^a + e^b)$ (\texttt{np.logaddexp}), $\log N^-(s)=0$ tại các đỉnh nguồn và $\log N^+(t)=0$ tại các đỉnh đích. Giá trị $\text{raw\_log\_spc}(u, v) = \log N^-(u) + \log N^+(v)$ được chuẩn hóa tuyến tính min--max về $\text{Norm\_SPC}(u, v) \in [0, 1]$.
+
+Mỗi đường đi $\pi = (v_1 \rightarrow v_2 \rightarrow \dots \rightarrow v_L)$ được chấm điểm bằng vector thế năng đỉnh $\boldsymbol{\phi}_V(v) \in \mathbb{R}^3$ gồm $[\text{rel}_{\text{RRF}}(v),\, S_{\text{window}}(v),\, -P_{\text{survey}}(v)]$ và vector thế năng cạnh $\boldsymbol{\phi}_E(u, v) \in \mathbb{R}^4$ gồm $[w_{\text{salience}}(u,v),\, \text{Norm\_SPC}(u,v),\, \max(0, \langle\tilde{\mathbf{e}}_u, \tilde{\mathbf{e}}_v\rangle),\, g(\Delta t)]$, với hàm thưởng khoảng cách năm $g(\Delta t) = 1.0$ nếu $1 \le \Delta t \le 4$, $0.5$ nếu $\Delta t = 0$, và $(1 + |\Delta t - 2|)^{-1}$ nếu $\Delta t > 4$. Mục tiêu của giải thuật \textbf{DAG-Viterbi} (Thuật toán~\ref{alg:dag_viterbi}) là cực đại hóa điểm trung bình chuẩn hóa độ dài với hệ số phạt $\alpha = 0.70$:
+\begin{equation}
+  \pi^* = \arg\max_{\pi : L_{\min} \le |\pi| \le L_{\max}} \frac{\sum_{i=1}^{|\pi|} \mathbf{w}_V^\top \boldsymbol{\phi}_V(v_i) + \sum_{i=1}^{|\pi|-1} \mathbf{w}_E^\top \boldsymbol{\phi}_E(v_i, v_{i+1})}{|\pi|^{\alpha}}.
+\end{equation}
+
+\begin{algorithm}[htbp]
+  \caption{Quy hoạch động \texttt{DAG-Viterbi} trích xuất chuỗi tiến hóa tối ưu}
+  \label{alg:dag_viterbi}
+  \begin{algorithmic}[1]
+    \Require Đồ thị con $G_{\text{sub}}$, điểm đỉnh $s_V(v)$, điểm cạnh $s_E(u, v)$, $[L_{\min}, L_{\max}]$, hệ số $\alpha = 0.70$
+    \Ensure Đường đi tối ưu $\pi^*$ có độ dài $L \in [L_{\min}, L_{\max}]$
+    \State $\text{Topo} \gets \textsc{TopologicalSort}(G_{\text{sub}})$
+    \ForAll{$v \in \text{Topo}$}
+      \State $\text{dp}[v][1] \gets s_V(v)$, \quad $\text{back}[v, 1] \gets \textsc{Null}$
+    \EndFor
+    \ForAll{$u \in \text{Topo}$}
+      \ForAll{$(l, \text{val}_u) \in \text{dp}[u]$ với $l < L_{\max}$}
+        \ForAll{$v \in G_{\text{sub}}.\text{successors}(u)$}
+          \State $\text{cand} \gets \text{val}_u + s_E(u, v) + s_V(v)$
+          \If{$\text{cand} > \text{dp}[v][l+1]$}
+            \State $\text{dp}[v][l+1] \gets \text{cand}$, \quad $\text{back}[v, l+1] \gets u$
+          \EndIf
+        \EndFor
+      \EndFor
+    \EndFor
+    \State $(v^*, L^*) \gets \arg\max_{v \in \text{Topo},\, l \ge L_{\text{eff\_min}}} \frac{\text{dp}[v][l]}{l^{\alpha}}$
+    \State Truy vết ngược từ $(v^*, L^*)$ theo bảng $\text{back}$ để thu được $\pi^*$
+    \State \Return $\pi^*$
+  \end{algorithmic}
+\end{algorithm}
+
+Độ phức tạp thời gian của Thuật toán~\ref{alg:dag_viterbi} là $\mathcal{O}\big(L_{\max}(|V_{\text{sub}}| + |E_{\text{sub}}|)\big)$, bảo đảm tìm được nghiệm tối ưu toàn cục trên $G_{\text{sub}}$ trong vài mili-giây.
+
+\subsubsection{Học Trọng số bằng Averaged Structured Perceptron và Top-K Diverse Paths}
+Vì tập chủ đề chuẩn từ các bài Survey chỉ có khoảng 30--50 tập huấn luyện, F2 tránh tối ưu hóa tham số phức tạp và sử dụng \textbf{Averaged Structured Perceptron} \cite{collins2002discriminative} có suy giảm $L_2$ ($\eta=0.05$, $\lambda=0.01$, 15 epoch) trên 7 trọng số $(\mathbf{w}_V, \mathbf{w}_E)$. Tại mỗi bước cập nhật khi $\hat{\pi} \neq \pi_{\text{gold}}$:
+\begin{equation}
+  \mathbf{w}^{(t+1)} \gets \max\!\Big(0.05,\; (1 - \eta\lambda)\mathbf{w}^{(t)} + \eta\big(\mathbf{\Phi}(\pi_{\text{gold}}) - \mathbf{\Phi}(\hat{\pi})\big)\Big),
+\end{equation}
+và lấy trung bình $\bar{\mathbf{w}} = \frac{1}{T}\sum_{t=1}^T \mathbf{w}^{(t)}$ để ổn định nghiệm. Cuối cùng, cơ chế \textbf{Top-K Diverse Paths} ($K=2$) chạy lặp \texttt{DAG-Viterbi}, nhân hệ số phạt $0.70$ vào điểm các đỉnh trung gian của đường đi trước để tách bạch hai nhánh tiến hóa song song (ví dụ nhánh mô hình ngôn ngữ tự hồi quy và nhánh mã hóa hai chiều).
+
+% ==============================================================================
+% 3.4. GIAI ĐOẠN F4
+% ==============================================================================
+\subsection{Giai đoạn F4: Gợi ý Tài liệu Tham khảo cho Bản nháp Mới (Cold-Start)}
+\label{subsec:f4}
+
+Mô-đun \textbf{F4} (\texttt{src/f4\_draft\_recommend.py}) mô phỏng kịch bản tác giả vừa hoàn thành tiêu đề và tóm tắt của một bản thảo mới hoàn toàn chưa có cạnh trích dẫn nào trong đồ thị (\textit{Cold-Start}), yêu cầu gợi ý Top-10 tài liệu tham khảo chính xác và đa dạng.
+
+\subsubsection{Cô lập Cold-Start và Truy xuất 2 Kênh với Local CSR Ego-PPR}
+Đối với mọi truy vấn kiểm thử $q$ có $y_q \ge 2024$ và $|\mathcal{R}(q)| \ge 5$, hệ thống cô lập hoàn toàn đỉnh $q$, chỉ cho phép truy cập các bài báo có $y \le y_q - 1$, đồ thị vô hướng trước thời điểm $y_q$ và bảng điểm F3 tại lát cắt gần nhất $\le y_q - 1$. Giai đoạn 1 sàng lọc nhanh tối đa 200 ứng viên qua hai kênh:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Kênh 1 (Ngữ nghĩa):} Hợp nhất RRF giữa Top-100 \texttt{BM25} và Top-100 \texttt{Dense Cosine}, chọn Top-10 bài đầu tiên làm tập bài báo neo $K_{\text{anchor}}$ với trọng số $w_a = \text{RRF}(q, a)$.
+  \item \textbf{Kênh 2 (Local 2-Hop CSR Ego-Graph PPR):} Thay vì chạy Personalized PageRank \cite{haveliwala2002topic} trên toàn đồ thị hơn 130 nghìn đỉnh, hàm \texttt{local\_ego\_ppr} cắt động đồ thị con lân cận 2 bước $V_{\text{ego}} = K_{\text{anchor}} \cup \mathcal{N}(K_{\text{anchor}}) \cup \mathcal{N}^2(K_{\text{anchor}})$ trực tiếp trên ma trận thưa CSR và chạy 15 vòng lặp lũy thừa ($\alpha = 0.50$):
+  \begin{equation}
+    \boldsymbol{\pi}^{(t+1)} = (1 - \alpha)\,\mathbf{P}_{\text{ego}}^\top \boldsymbol{\pi}^{(t)} + \alpha\,\mathbf{p}_0,
+  \end{equation}
+  kết hợp với điểm tham khảo có trọng số thứ hạng từ $K_{\text{anchor}}$ ($\sum_{a: v \in \mathcal{R}(a)} \frac{0.25}{\text{rank}(a)}$) để chọn Top-100 ứng viên cấu trúc. Thiết kế cắt lát 2-hop CSR giúp thời gian truy vấn đạt dưới $40\text{ ms}$.
+\end{itemize}
+
+\subsubsection{Lấy mẫu Âm 3 Tầng, 16 Đặc trưng và LambdaMART}
+Trên tập huấn luyện ($y_q \le T_{\text{train}}$), với mỗi bài báo dương cần trích dẫn, F4 áp dụng lấy mẫu âm 3 tầng theo tỷ lệ \textbf{3:4:2} gồm 3 mẫu âm từ vựng (điểm BM25 cao nhưng không trích dẫn), 4 mẫu âm khó cấu trúc (Ego-PPR cao) và 2 mẫu âm ngẫu nhiên hợp lệ. Mỗi cặp $(q, v)$ được biểu diễn bởi 16 đặc trưng \texttt{c1..c16} (Bảng~\ref{tab:f4_features}) và huấn luyện bằng \textbf{LightGBM LambdaMART} \cite{burges2010ranknet} (\texttt{objective='lambdarank'}). Đáng chú ý, đặc trưng \texttt{c8\_idf\_proxy\_ref\_freq} áp dụng trọng số nghịch đảo tần suất $\big(\ln(2 + d_{\text{in}}(v))\big)^{-1}$ nhằm triệt tiêu thiên kiến ``bài báo đại trà'' (những bài quá phổ biến khiến hầu hết các bài neo đều trích dẫn).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Bộ 16 đặc trưng (\texttt{c1..c16}) cho mô hình xếp hạng gợi ý bản nháp F4.}
+  \label{tab:f4_features}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llY@{}}
+    \toprule
+    \textbf{Nhóm} & \textbf{Các đặc trưng} & \textbf{Mô tả kỹ thuật} \\
+    \midrule
+    Ngữ nghĩa (4) & \texttt{c1\_bm25}, \texttt{c2\_cos\_sim}, \texttt{c3\_rrf}, \texttt{c4\_kp\_jacc} & Điểm khớp từ khóa, độ tương đồng vector 128-D, điểm RRF và Jaccard cụm từ khóa. \\
+    Cấu trúc Ego (4) & \texttt{c5\_ego\_ppr}, \texttt{c6\_anc\_ref}, \texttt{c7\_anc\_cocite}, \texttt{c8\_idf\_proxy} & Điểm Ego-PPR, hỗ trợ trích dẫn từ neo, đồng trích dẫn và hỗ trợ có phạt IDF ngược. \\
+    Ngữ cảnh (3) & \texttt{c9\_year\_gap}, \texttt{c10\_same\_venue}, \texttt{c11\_in\_deg\_log} & Khoảng cách năm $y_q - y_v$, cờ cùng hội nghị và logarit bậc vào lịch sử. \\
+    Tín hiệu F1/F3 (5) & \texttt{c12\_s\_window}, \texttt{c13\_s\_sem\_cohort}, \texttt{c14\_p\_survey}, \texttt{c15\_mean\_sal}, \texttt{c16\_has\_abs} & Chỉ số từ F3 tại $T \le y_q-1$, xác suất Survey, trung bình $w_{\text{salience}}$ từ F1 và cờ tóm tắt. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{Đa dạng hóa Tham lam Submodular}
+Xếp hạng thuần túy theo điểm LambdaMART thường trả về các bài báo quá giống nhau về chủ đề. Hàm \texttt{submodular\_diversify} chọn tuần tự Top-10 bài báo bằng thuật toán tham lam \cite{nemhauser1978analysis} tối đa hóa gia tăng biên với ngưỡng phạt dư thừa $\lambda_{\text{red}} = 0.20$ và thưởng bao phủ vai trò $\lambda_{\text{cov}} = 0.15$:
+\begin{equation}
+  v^* = \arg\max_{v \in C \setminus S} \left[ \tilde{s}_{\text{LTR}}(v) - \lambda_{\text{red}} \max_{u \in S} \max\big(0, \langle \tilde{\mathbf{e}}_v, \tilde{\mathbf{e}}_u \rangle\big) + \lambda_{\text{cov}}\,\mathbb{I}\big[\text{bucket}(v) \notin \text{Cov}(S)\big] \right],
+\end{equation}
+trong đó $\text{bucket}(v) \in \{\text{Survey}, \text{Seminal}, \text{Recent}, \text{Method}\}$ bảo đảm danh sách gợi ý bao phủ hài hòa cả bài nền tảng lẫn phương pháp cập nhật.
+
+% ==============================================================================
+% 3.5. GIAI ĐOẠN F5
+% ==============================================================================
+\subsection{Giai đoạn F5: Hỏi đáp Học thuật Đa bước (Multi-Hop Graph-RAG)}
+\label{subsec:f5}
+
+Mô-đun \textbf{F5} (\texttt{src/f5\_graph\_rag.py}) là điểm hội tụ của toàn hệ thống, kết hợp đồ thị tri thức từ F0, trọng số $w_{\text{salience}}$ và vai trò từ F1, cùng điểm nền tảng từ F3 để trả lời các câu hỏi học thuật đa bước theo kiến trúc lấy cảm hứng từ \textbf{HippoRAG-2} \cite{gutierrez2024hipporag,gutierrez2025hipporag2} (Hình~\ref{fig:f5_pipeline}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.6cm and 0.65cm,
+    box/.style={
+      rectangle, rounded corners=4pt, draw=navyblue, thick, fill=slatebg,
+      text width=2.55cm, align=center, minimum height=1.5cm, font=\footnotesize
+    },
+    guard/.style={
+      rectangle, rounded corners=4pt, draw=crimsonaccent, thick, fill=crimsonaccent!6,
+      text width=2.85cm, align=center, minimum height=1.5cm, font=\footnotesize
+    },
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=navyblue}
+  ]
+    \node[box] (s1) {\textbf{1. QueryAnalyzer}\\LinearSVC + Regex\\Trích năm, lĩnh vực};
+    \node[box, right=of s1] (s2) {\textbf{2. Recognition Filter}\\Top-30 RRF $\rightarrow$ LogReg\\$\tau_{\text{rec}}=0.45$, $\le 8$ hạt giống};
+    \node[box, right=of s2] (s3) {\textbf{3. Salience-PPR}\\Đồ thị $w_{\text{salience}}$\\$\alpha=0.55$, 25 bước $\rightarrow$ Top-80};
+    \node[box, right=of s3] (s4) {\textbf{4. Regularized LTR}\\15 đặc trưng (\texttt{r1..r15})\\LightGBM vs. RankSVM};
+    \node[guard, right=of s4] (s5) {\textbf{5. Context \& ALCE}\\Top-6 + $\le 2$ cầu nối\\Cô lập \textit{title-only} + Regex};
+
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+    \draw[arr] (s4) -- (s5);
+  \end{tikzpicture}%
+  }
+  \caption{Đường ống xử lý 5 tầng của hệ thống hỏi đáp đa bước Multi-Hop Graph-RAG (F5).}
+  \label{fig:f5_pipeline}
+\end{figure}
+
+\subsubsection{Phân tích Câu hỏi, Bộ lọc Nhận diện và Salience-Weighted PPR}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Phân tích truy vấn (\texttt{QueryAnalyzer}):} Phân loại câu hỏi thành 4 nhóm (\texttt{lineage\_chain}, \texttt{branch\_comparison}, \texttt{cross\_domain\_bridge}, \texttt{filtered\_synthesis}) bằng \texttt{LinearSVC} trên TF-IDF (1--2 gram), đồng thời trích lọc ràng buộc năm xuất bản và lĩnh vực mục tiêu.
+  \item \textbf{Bộ lọc trí nhớ tinh hoa (\texttt{RecognitionMemoryFilter}):} Từ Top-30 ứng viên RRF, mô hình \texttt{LogisticRegression} chấm xác suất hạt giống dựa trên 4 tín hiệu $[s_{\text{BM25}}, s_{\text{cos}}, s_{\text{RRF}}, \texttt{has\_abstract}]$, chỉ giữ lại các hạt giống đạt $p \ge \tau_{\text{rec}} = 0.45$ (tối đa $K=8$) làm tập khởi tạo $V_{\text{seed}}$.
+  \item \textbf{Lan truyền theo độ mạnh cạnh (\texttt{Salience-PPR}):} Khởi chạy \texttt{local\_ego\_ppr} ($\alpha=0.55$, 25 vòng lặp) trên ma trận kề vô hướng có trọng số là chính $w_{\text{salience}}^{\text{OOF}}(u,v)$ từ F1, sau đó kết hợp với $0.25 \times s_{\text{RRF}}$ để lọc Top-80 ứng viên. Nhờ trọng số $w_{\text{salience}}$, dòng xác suất ưu tiên lan truyền dọc theo các cạnh kế thừa thực chất thay vì các trích dẫn bối cảnh mờ nhạt.
+\end{enumerate}
+
+\subsubsection{Regularized Learning-to-Rank Chống Học vẹt}
+Với tập câu hỏi QA mẫu có kích thước hạn chế (100 câu Train/Val, 50 câu Test), mô hình GBDT sâu rất dễ bị quá khớp. Do đó, F5 thiết kế 15 đặc trưng (\texttt{r1..r15}) kết hợp điểm truy xuất (\texttt{r1..r3}), điểm hạt giống và Salience-PPR (\texttt{r4..r7}), khớp bộ lọc câu hỏi (\texttt{r10, r11}), chỉ số F3 (\texttt{r12, r13}), $P_{\text{survey}}$ (\texttt{r14}) và $\texttt{has\_abstract}$ (\texttt{r15}), đồng thời siết chặt điều chuẩn cho \textbf{LightGBM LambdaMART}: \texttt{max\_depth = 3}, \texttt{num\_leaves = 7}, \texttt{min\_child\_samples = 30}, \texttt{reg\_lambda = 5.0}. Hệ thống luôn huấn luyện song song một mô hình tuyến tính điều chuẩn (\texttt{LogisticRegression(C=0.2)}) làm chuẩn đối chứng trực tiếp.
+
+\subsubsection{Nối cầu Liên thông, Cô lập Bẫy Title-Only và Hậu kiểm ALCE}
+Để tránh đứt gãy mạch lập luận đa bước mà vẫn loại bỏ hoàn toàn nguy cơ suy diễn trên bài thiếu tóm tắt, hàm \texttt{build\_connected\_context} thực thi quy trình 4 bước chặt chẽ:
+\begin{enumerate}[leftmargin=*]
+  \item Chọn Top-$M=6$ bài báo hạt nhân từ danh sách xếp hạng có \textbf{bắt buộc $\texttt{has\_abstract} = \text{True}$}.
+  \item Kiểm tra tính liên thông trên đồ thị vô hướng với chi phí mỗi cạnh là $c(u, v) = \max\big(0.01,\; 1 - w_{\text{salience}}(u, v)\big)$. Nếu đồ thị con của 6 bài bị rời rạc, dùng \texttt{pcst\_fast} \cite{hegde2015nearly} hoặc đường đi ngắn nhất có trọng số chi phí cực tiểu để bổ sung tối đa 2 đỉnh cầu nối.
+  \item \textbf{Cô lập nút cầu nối \textit{title-only}:} Nếu một đỉnh cầu nối $b$ có $\texttt{has\_abstract}(b) = \text{False}$, $b$ tuyệt đối không được đưa vào danh sách trích xuất nội dung cho LLM, mà chỉ được chèn dưới dạng ghi chú cấu trúc \texttt{[Paper\_A --(qua tiêu đề `Title\_B')--> Paper\_C]}.
+  \item \textbf{Sắp xếp topo theo thời gian và hậu kiểm ALCE \cite{gao2023enabling}:} Các tài liệu có tóm tắt được sắp xếp tăng dần theo năm trước khi tổng hợp câu trả lời. Cuối cùng, hàm \texttt{verify\_alce\_citations} quét 100\% mã trích dẫn dạng \texttt{[Paper\_ID]} bằng biểu thức chính quy để tính \textit{Citation Precision}, \textit{Citation Recall}, \textit{Citation F1} và \textit{Hallucination Rate} (tỷ lệ mã trích dẫn nằm ngoài tập ngữ cảnh được phép).
+\end{enumerate}

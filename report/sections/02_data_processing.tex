@@ -1,0 +1,215 @@
+\section{Dữ liệu và Quy trình Tiền xử lý (Data Processing -- Giai đoạn F0)}
+\label{sec:data_processing}
+
+Chất lượng của mọi mô hình học máy trên đồ thị và hệ thống Graph-RAG phụ thuộc trực tiếp vào độ sạch, tính nhất quán và chiến lược xử lý dữ liệu khuyết ngay từ tầng sơ chế. Giai đoạn \textbf{F0} (\texttt{src/f0\_preprocess.py}) thực hiện kiểm kê, làm sạch văn bản, biểu diễn vector, khử trùng lặp và dựng đồ thị có hướng không chu trình (DAG) một lần duy nhất để xuất kho dữ liệu chuẩn (\textit{Single Source of Truth}).
+
+\subsection{Kiểm kê Dữ liệu Gốc Thực tế}
+Trước khi thiết kế mô hình, toàn bộ kho dữ liệu thô tại \texttt{data/raw/} đã được quét kiểm tra toàn diện với hai tệp JSON Lines chính:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{\texttt{papers\_final.jsonl} (221.3~MB):} Gồm \textbf{130{,}694} bài báo thuộc danh mục chính thức (\texttt{in\_official\_list: true}), xuất bản liên tục trong giai đoạn \textbf{2010--2026} và không có bản ghi nào bị khuyết năm xuất bản (\texttt{year = None}). Trong số này, \textbf{128{,}703} bài ($98.48\%$) có tóm tắt hợp lệ (\texttt{len(abstract) >= 20} ký tự) và \textbf{1{,}991} bài ($1.52\%$) bị khuyết tóm tắt (\textit{title-only}).
+  \item \textbf{\texttt{references\_final.jsonl} (248.1~MB):} Chứa \textbf{130{,}694} bản ghi danh sách tham khảo với tổng cộng \textbf{5{,}510{,}628} liên kết trích dẫn. Phân tách cấu trúc cho thấy có \textbf{2{,}471{,}854} cạnh nội bộ (\textit{in-corpus}, chiếm $44.86\%$) nối giữa 130{,}694 bài báo trong kho, và \textbf{3{,}038{,}774} cạnh trỏ ra ngoài (\textit{outside-corpus}, chiếm $55.14\%$) tới \textbf{634{,}210} mã bài báo ngoại vi không có siêu dữ liệu chi tiết.
+\end{itemize}
+
+Cấu hình mặc định trong \texttt{configs/config.yaml} đặt \texttt{include\_external\_nodes: false} nhằm đảm bảo toàn bộ thực nghiệm vận hành sạch trên không gian 130{,}694 bài báo có đầy đủ siêu dữ liệu hội nghị/năm/văn bản, đồng thời hỗ trợ tham số \texttt{optional\_external\_papers} để mở rộng đồ thị ngay khi bổ sung được siêu dữ liệu của tập ngoại vi. Bảng~\ref{tab:dataset_audit} tóm tắt thống kê kiểm kê tổng quát và phân bố chi tiết theo 8 hội nghị/tạp chí được minh họa trong Bảng~\ref{tab:venue_dist} và Hình~\ref{fig:venue_distribution}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Thống kê kiểm kê kho dữ liệu thô tại \texttt{data/raw/}.}
+  \label{tab:dataset_audit}
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    \textbf{Tệp / Thành phần} & \textbf{Thuộc tính kiểm kê} & \textbf{Giá trị thực tế} \\
+    \midrule
+    \multirow{4}{*}{\texttt{papers\_final.jsonl} (221.3~MB)} & Tổng số bài báo \textit{in-corpus} & 130{,}694 \\
+    & Khoảng thời gian xuất bản & 2010--2026 (0 bản ghi khuyết năm) \\
+    & Bài có tóm tắt ($\ge 20$ ký tự) & 128{,}703 ($98.48\%$) \\
+    & Bài thiếu tóm tắt (\textit{title-only}) & 1{,}991 ($1.52\%$) \\
+    \midrule
+    \multirow{4}{*}{\texttt{references\_final.jsonl} (248.1~MB)} & Tổng số bản ghi danh sách tham khảo & 130{,}694 \\
+    & Tổng số liên kết trích dẫn thô & 5{,}510{,}628 \\
+    & Cạnh nội bộ (\textit{in-corpus}) & 2{,}471{,}854 ($44.86\%$) \\
+    & Cạnh ngoại vi (\textit{outside-corpus}) & 3{,}038{,}774 ($55.14\%$; 634{,}210 ID) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phân bố số lượng bài báo theo 8 hội nghị và tạp chí trong tập dữ liệu gốc.}
+  \label{tab:venue_dist}
+  \begin{tabular}{@{}lrrlrr@{}}
+    \toprule
+    \textbf{Hội nghị / Tạp chí} & \textbf{Số bài báo} & \textbf{Tỷ lệ (\%)} & \textbf{Hội nghị / Tạp chí} & \textbf{Số bài báo} & \textbf{Tỷ lệ (\%)} \\
+    \midrule
+    NeurIPS & 27{,}000 & 20.66\% & ICLR & 15{,}427 & 11.80\% \\
+    AAAI    & 23{,}372 & 17.88\% & ECCV & 9{,}895  & 7.57\% \\
+    CVPR    & 22{,}753 & 17.41\% & ICCV & 9{,}487  & 7.26\% \\
+    ICML    & 19{,}473 & 14.90\% & JMLR & 3{,}287  & 2.52\% \\
+    \midrule
+    \multicolumn{4}{@{}l}{\textbf{Tổng cộng toàn tập \textit{in-corpus}}} & \textbf{130{,}694} & \textbf{100.00\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      xbar,
+      width=0.86\textwidth,
+      height=6.8cm,
+      bar width=11pt,
+      xlabel={Số lượng bài báo (\textit{in-corpus})},
+      symbolic y coords={JMLR,ICCV,ECCV,ICLR,ICML,CVPR,AAAI,NeurIPS},
+      ytick=data,
+      nodes near coords,
+      nodes near coords align={horizontal},
+      every node near coord/.append style={font=\footnotesize, color=navyblue},
+      xmin=0, xmax=31500,
+      axis lines*=left,
+      major grid style={dashed, gray!35},
+      xmajorgrids=true,
+      tick label style={font=\small},
+      enlarge y limits=0.12
+    ]
+      \addplot[fill=navyblue!80, draw=navyblue] coordinates {
+        (3287,JMLR)
+        (9487,ICCV)
+        (9895,ECCV)
+        (15427,ICLR)
+        (19473,ICML)
+        (22753,CVPR)
+        (23372,AAAI)
+        (27000,NeurIPS)
+      };
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Phân bố 130{,}694 bài báo theo 8 hội nghị/tạp chí hàng đầu trong tập dữ liệu gốc.}
+  \label{fig:venue_distribution}
+\end{figure}
+
+\subsection{Chuẩn hóa Văn bản và Nhận thức Khuyết thiếu}
+Các bài báo khoa học thường chứa công thức toán học LaTeX, thẻ HTML và ký tự đặc biệt gây nhiễu cho đối sánh chuỗi và tìm kiếm từ khóa. Mô-đun \texttt{src/utils/text\_utils.py} thực thi bốn bước xử lý văn bản chuẩn hóa:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Chuẩn hóa tiêu đề (\texttt{normalize\_title}):} Loại bỏ thẻ HTML (\texttt{<[^>]+>}), trích nội dung trong lệnh LaTeX (\texttt{\textbackslash cmd\{...\}}), xóa biểu thức toán học nội tuyến (\texttt{\$...\$}), chuyển về chữ thường, thay thế ký tự không phải chữ--số bằng khoảng trắng và nén khoảng trắng liên tiếp. Kết quả được lưu vào trường \texttt{norm\_title} dùng cho đối sánh chuẩn vàng và băm LSH.
+  \item \textbf{Tách từ và trích xuất cụm từ khóa (\texttt{extract\_keyphrases}):} Loại bỏ từ dừng học thuật (\textit{stopwords} như \textit{propose, method, approach, paper, results}) và từ đơn ký tự, sau đó trích tối đa 12 unigram và bigram nối gạch dưới phổ biến nhất cho tín hiệu kế thừa thuật ngữ ở F1 và F4.
+  \item \textbf{Phân tách vai trò tóm tắt (\texttt{split\_abstract\_roles}):} Chia tóm tắt thành các câu và phân loại vào ba nhóm ngữ nghĩa \texttt{problem}, \texttt{method}, \texttt{result} dựa trên từ khóa đặc trưng (\textit{challenge/limitation}, \textit{we propose/architecture}, \textit{outperform/benchmark}) kết hợp quy tắc vị trí (câu đầu mặc định là \textit{problem}, câu cuối trong đoạn $\ge 3$ câu là \textit{result}). Hàm trả về \texttt{None} nếu thiếu tóm tắt.
+  \item \textbf{Gắn cờ nhận thức khuyết thiếu (\textit{Missingness-Aware Flags}):} Mỗi nút $v$ được gắn hai cờ nhị phân bắt buộc:
+  \begin{equation}
+    \texttt{has\_abstract}(v) = \mathbb{I}\!\left[\text{len}(\text{abstract}_v) \ge 20\right], \qquad
+    \texttt{has\_refs}(v) = \mathbb{I}\!\left[|\mathcal{R}_{\text{raw}}(v)| > 0\right].
+  \end{equation}
+  Hai cờ này ngăn chặn tuyệt đối việc gán 0 tùy tiện cho bài \textit{title-only} hoặc bài thiếu danh sách tham khảo ở F1, đồng thời kích hoạt cơ chế cô lập nội dung ở F5.
+\end{enumerate}
+
+\subsection{Biểu diễn Vector 128 Chiều với Cơ chế Dự phòng Đa tầng}
+Để phục vụ đồng thời khử trùng lặp (F0), tính độ tương đồng ngữ nghĩa cạnh (F1) và truy xuất dày đặc (F2, F4, F5), hàm \texttt{compute\_embeddings\_128} sinh hai ma trận vector 128 chiều kiểu \texttt{float32} chuẩn hóa $L_2$:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Vector tiêu đề ($\mathbf{E}^{\text{title}} \in \mathbb{R}^{N \times 128}$):} Mã hóa riêng phần tiêu đề $t_v$ để đối sánh dự phòng cho các cặp thiếu tóm tắt.
+  \item \textbf{Vector toàn bài ($\mathbf{E}^{\text{full}} \in \mathbb{R}^{N \times 128}$):} Mã hóa chuỗi kết hợp $t_v \;\texttt{[SEP]}\; a_v$ nếu $\texttt{has\_abstract}(v)=1$, và chỉ mã hóa $t_v$ nếu $\texttt{has\_abstract}(v)=0$.
+\end{itemize}
+
+Cơ chế lựa chọn backend (\texttt{embedding\_backend: "auto"}) ưu tiên sử dụng mô hình Transformer chuyên biệt cho tài liệu khoa học \texttt{allenai-specter} \cite{cohan2020specter} kết hợp giảm chiều \texttt{PCA(128)}. Trong môi trường không có PyTorch/GPU tương thích, hệ thống tự động chuyển sang nhánh dự phòng thuần \texttt{scikit-learn}: xây dựng ma trận TF-IDF tối đa 30{,}000 đặc trưng với tỷ lệ tần suất dưới tuyến tính (\texttt{sublinear\_tf=True}), sau đó nén về 128 chiều bằng Phân tích Giá trị Kỳ dị Rút gọn (\texttt{TruncatedSVD}). Mọi vector đầu ra đều được chuẩn hóa đơn vị:
+\begin{equation}
+  \tilde{\mathbf{e}}_v = \frac{\mathbf{e}_v}{\max(\|\mathbf{e}_v\|_2, 10^{-12})}, \qquad \langle \tilde{\mathbf{e}}_u, \tilde{\mathbf{e}}_v \rangle = \cos(\mathbf{e}_u, \mathbf{e}_v).
+\end{equation}
+
+\subsection{Khử trùng lặp Hai tầng bằng MinHash LSH và Union-Find}
+Các bài báo trùng lặp (do sai khác dấu câu, tiền ấn phẩm arXiv hoặc gán nhầm ID) làm sai lệch bậc vào và phá vỡ độ chính xác của thuật toán xếp hạng đồ thị. Thay vì so sánh từng cặp tốn chi phí $O(N^2)$, hàm \texttt{deduplicate\_nodes} triển khai quy trình lọc hai tầng:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Tạo ứng viên tốc độ cao bằng MinHash LSH \cite{broder1997resemblance}:} Mỗi tiêu đề chuẩn hóa được biểu diễn thành tập token và băm thành chữ ký \texttt{MinHash} với $k = 128$ hoán vị (\texttt{lsh\_num\_perm}), sau đó chèn vào chỉ mục \texttt{MinHashLSH} với ngưỡng Jaccard $\tau_{\text{LSH}} = 0.85$.
+  \item \textbf{Xác minh Cosine phân nhánh và gộp Disjoint Set:} Với mỗi cặp ứng viên $(i, j)$ có độ lệch năm xuất bản $|y_i - y_j| \le 1$, điều kiện gộp phụ thuộc vào tính khả dụng của tóm tắt:
+  \begin{equation}
+    \text{Dup}(i, j) \iff |y_i - y_j| \le 1 \;\land\;
+    \begin{cases}
+      \cos(\tilde{\mathbf{e}}^{\text{full}}_i, \tilde{\mathbf{e}}^{\text{full}}_j) \ge 0.90, & \text{nếu } \texttt{has\_abs}(i) \land \texttt{has\_abs}(j), \\
+      \cos(\tilde{\mathbf{e}}^{\text{title}}_i, \tilde{\mathbf{e}}^{\text{title}}_j) \ge 0.92, & \text{ngược lại}.
+    \end{cases}
+  \end{equation}
+  Cấu trúc \textit{Union-Find} hợp nhất các bản sao và chọn bản ghi đại diện (\textit{canonical node}) theo thứ tự ưu tiên từ điển $\big(\mathbb{I}[\texttt{has\_abstract}],\; \texttt{citation\_count\_raw},\; -\text{idx}\big)$, bảo đảm luôn giữ lại bản ghi giàu thông tin nhất. Cuối cùng, bảng ánh xạ \texttt{id\_remap} cập nhật toàn bộ cạnh trích dẫn thô, loại bỏ tự cạnh (\textit{self-loop}) và cạnh trùng lặp để hình thành tập cạnh sạch $E_{\text{cite}}$.
+\end{enumerate}
+
+\subsection{Xây dựng Đồ thị Trích dẫn $G_{\text{cite}}$ và Đồ thị Dòng chảy DAG $G_{\text{flow}}$}
+Hệ thống phân biệt rạch ròi hai đồ thị có hướng bổ trợ cho nhau:
+\begin{definition}[Đồ thị Trích dẫn $G_{\text{cite}}$ và Đồ thị Dòng chảy $G_{\text{flow}}$]
+Cho tập đỉnh sạch $V$ được đánh chỉ số liên tục $\texttt{node\_idx} \in \{0, \dots, N-1\}$.
+\begin{itemize}[leftmargin=*]
+  \item \textbf{$G_{\text{cite}} = (V, E_{\text{cite}})$:} Hướng cạnh đi từ bài mới tới bài cũ ($\texttt{src\_new} \rightarrow \texttt{dst\_old}$), biểu diễn hành vi tham khảo. Đây là đồ thị nền cho thuật toán PageRank, HITS và tính bậc vào ở F3.
+  \item \textbf{$G_{\text{flow}} = (V, E_{\text{flow}})$:} Hướng cạnh đảo ngược từ bài cũ tới bài mới ($\texttt{src\_old} \rightarrow \texttt{dst\_new}$), biểu diễn dòng chảy lan truyền và kế thừa tri thức theo thời gian. $G_{\text{flow}}$ bắt buộc phải là đồ thị có hướng không chu trình (DAG) tuyệt đối.
+\end{itemize}
+\end{definition}
+
+Trên thực tế, dữ liệu trích dẫn chứa hai loại bất thường: (i) cạnh ngược thời gian ($y(u_{\text{old}}) > y(v_{\text{new}})$) và (ii) chu trình trích dẫn giữa các bài báo xuất bản cùng năm ($y(u) = y(v)$, ví dụ hai bài báo cùng kỳ hội nghị trích dẫn chéo nhau). Thuật toán~\ref{alg:f0_dag} mô tả quy trình \texttt{build\_strict\_dag} sử dụng giải thuật thành phần liên thông mạnh Tarjan SCC \cite{tarjan1972depth} để triệt tiêu toàn bộ chu trình với tổn thất ngữ nghĩa tối thiểu.
+
+\begin{algorithm}[htbp]
+  \caption{Xây dựng Đồ thị Dòng chảy Không chu trình $G_{\text{flow}}$ bằng Tarjan SCC}
+  \label{alg:f0_dag}
+  \begin{algorithmic}[1]
+    \Require Tập cạnh trích dẫn sạch $E_{\text{cite}}$, ánh xạ năm $y(\cdot)$, ma trận embedding chuẩn hóa $\tilde{\mathbf{E}}$
+    \Ensure Tập cạnh DAG $E_{\text{flow}}$, số cạnh ngược năm bị loại $c_{\text{rev}}$, số cạnh chu trình bị cắt $c_{\text{cyc}}$
+    \State Khởi tạo đồ thị rỗng $G \gets (V, \emptyset)$, $E_{\text{same}} \gets \emptyset$, $c_{\text{rev}} \gets 0$, $c_{\text{cyc}} \gets 0$
+    \ForAll{cạnh $(v_{\text{new}} \rightarrow u_{\text{old}}) \in E_{\text{cite}}$}
+      \If{$u_{\text{old}} = v_{\text{new}}$ \textbf{hoặc} đã xét $(u_{\text{old}}, v_{\text{new}})$} \textbf{continue} \EndIf
+      \If{$y(u_{\text{old}}) > y(v_{\text{new}})$}
+        \State $c_{\text{rev}} \gets c_{\text{rev}} + 1$; \textbf{continue} \Comment{Loại cạnh ngược thời gian}
+      \EndIf
+      \State Thêm cạnh có hướng $(u_{\text{old}} \rightarrow v_{\text{new}})$ vào $G$
+      \If{$y(u_{\text{old}}) = y(v_{\text{new}})$}
+        \State $E_{\text{same}} \gets E_{\text{same}} \cup \{(u_{\text{old}}, v_{\text{new}})\}$
+      \EndIf
+    \EndFor
+    \State Xây dựng đồ thị con cùng năm $G_{\text{same}} \gets (V, E_{\text{same}})$
+    \ForAll{thành phần liên thông mạnh $C \in \textsc{TarjanSCC}(G_{\text{same}})$ với $|C| > 1$}
+      \State $H \gets G_{\text{same}}[C]$
+      \While{$H$ chưa là DAG}
+        \State $e^* \gets \arg\min_{(u,v) \in E(H)} \langle \tilde{\mathbf{e}}_u, \tilde{\mathbf{e}}_v \rangle$ \Comment{Cắt cạnh tương đồng ngữ nghĩa thấp nhất}
+        \State Xóa $e^*$ khỏi $H$ và khỏi $G$
+        \State $c_{\text{cyc}} \gets c_{\text{cyc}} + 1$
+      \EndWhile
+    \EndFor
+    \State \textbf{assert} $\textsc{IsDAG}(G)$
+    \State \Return $E(G)$, $c_{\text{rev}}$, $c_{\text{cyc}}$
+  \end{algorithmic}
+\end{algorithm}
+
+Vì mọi cạnh nối giữa hai đỉnh khác năm đều tuân theo bất đẳng thức nghiêm ngặt $y(u) < y(v)$, không thể tồn tại chu trình nào đi qua hai năm khác nhau. Do đó, mọi chu trình trong $G$ đều nằm trọn trong một thành phần liên thông mạnh của $G_{\text{same}}$. Việc phá vỡ tất cả các SCC có kích thước $\ge 2$ bằng cách loại bỏ dần cạnh có độ tương đồng Cosine nhỏ nhất đảm bảo tính chất DAG tuyệt đối trong khi bảo toàn các liên kết kế thừa có ý nghĩa nhất.
+
+\subsection{Lược đồ Kho Dữ liệu Chuẩn và Chống Rò rỉ Dữ liệu}
+Sau khi kết thúc F0, toàn bộ dữ liệu sạch được lưu trữ tại \texttt{data/processed/} và \texttt{artifacts/} theo đúng cấu trúc Bảng~\ref{tab:ssot_schema}, đóng vai trò nguồn chân lý duy nhất cho F1--F5.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Lược đồ các tệp đầu ra chuẩn (\textit{Single Source of Truth}) từ giai đoạn F0.}
+  \label{tab:ssot_schema}
+  \begin{tabularx}{\textwidth}{@{}lL{4.8cm}Y@{}}
+    \toprule
+    \textbf{Tệp đầu ra} & \textbf{Cấu trúc cột / Định dạng} & \textbf{Vai trò trong Pipeline} \\
+    \midrule
+    \texttt{nodes.parquet} & \texttt{node\_idx, paper\_id, title, norm\_title, abstract, year, venue, citation\_count\_raw, has\_abstract, has\_refs, in\_corpus} & Bảng đỉnh chuẩn hóa duy nhất với chỉ số liên tục $0 \dots N-1$ phục vụ lập chỉ mục CSR. \\
+    \texttt{edges\_cite.parquet} & \texttt{src\_new, dst\_old, src\_idx, dst\_idx} & Cạnh trích dẫn gốc (Mới $\rightarrow$ Cũ) cho PageRank, HITS, K-core (F3) và lịch sử tham khảo (F4). \\
+    \texttt{edges\_flow.parquet} & \texttt{src\_old, dst\_new, src\_idx, dst\_idx} & Đồ thị dòng chảy tri thức DAG (Cũ $\rightarrow$ Mới) cho F1, F2, F3 (\texttt{desc\_3hop}) và F5. \\
+    \texttt{embeddings\_specter128.npy} & Ma trận \texttt{float32} kích thước $(N, 128)$ chuẩn hóa $L_2$ & Vector ngữ nghĩa dùng chung cho cosine cạnh, chỉ mục tìm kiếm dày đặc và lọc trùng lặp. \\
+    \texttt{artifacts/f0\_stats.json} & JSON thống kê tổng hợp & Ghi nhận số đỉnh, tỷ lệ khuyết thiếu, số cạnh ngược thời gian và chu trình đã cắt. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Song song với chuẩn hóa dữ liệu, hệ thống thiết lập năm hàng rào chống rò rỉ dữ liệu (\textit{Anti-Leakage}) xuyên suốt các giai đoạn dựa trên các mốc thời gian trong \texttt{configs/config.yaml} ($T_{\text{train}} = 2021$, $T_{\text{val}} = 2023$, $T_{\text{obs}} = 2026$) như tổng hợp trong Bảng~\ref{tab:anti_leakage}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tổng hợp năm cơ chế chống rò rỉ dữ liệu (\textit{Anti-Leakage}) từ F0 đến F5.}
+  \label{tab:anti_leakage}
+  \begin{tabularx}{\textwidth}{@{}lL{3.5cm}Y@{}}
+    \toprule
+    \textbf{Mô-đun} & \textbf{Loại rò rỉ cần chặn} & \textbf{Cơ chế kiểm soát hiện thực} \\
+    \midrule
+    F0 & Rò rỉ nhân quả thời gian & Loại bỏ cạnh $y(\text{old}) > y(\text{new})$ và cắt chu trình cùng năm bằng Tarjan SCC. \\
+    F1 & Rò rỉ nhóm bài gốc \& nhãn Silver & Dùng \texttt{GroupKFold} theo \texttt{src\_old} để xuất dự đoán OOF; kiểm định che cột trùng công thức tạo nhãn (\texttt{E2, E6, E10}). \\
+    F3 & Nhìn trộm trích dẫn tương lai & Hàm \texttt{filter\_graph\_by\_year} cắt cứng cả hai đầu mút cạnh tại $y \le T$ với $T \in \{2021, 2023, 2026\}$. \\
+    F2 & Rò rỉ từ bài Survey truy vấn & Bắt buộc xóa hoàn toàn nút Survey $S_i$ (\texttt{masked\_node\_idx}) khỏi đồ thị con trước khi tìm đường \texttt{DAG-Viterbi}. \\
+    F4 \& F5 & Rò rỉ Cold-Start \& ảo giác \textit{title-only} & F4 đọc snapshot F3 tại $\text{year}(q)-1$; F5 tách nút \textit{title-only} khỏi ngữ cảnh tóm tắt LLM và hậu kiểm trích dẫn ALCE. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

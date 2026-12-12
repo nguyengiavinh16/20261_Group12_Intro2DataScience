@@ -1,0 +1,94 @@
+\section{Giới thiệu (Introduction)}
+\label{sec:introduction}
+
+\subsection{Bối cảnh và Động lực Nghiên cứu}
+Sự bùng nổ số lượng công bố khoa học trong lĩnh vực Trí tuệ Nhân tạo (AI), Học máy (Machine Learning) và Thị giác Máy tính (Computer Vision) trong giai đoạn 2010--2026 khiến việc theo dõi dòng chảy tri thức, nhận diện công trình nền tảng, gợi ý tài liệu tham khảo cho bản thảo mới và trả lời các câu hỏi tổng hợp đa bước trở nên vượt quá khả năng đọc thủ công. Thay vì xử lý từng bài báo như một văn bản rời rạc, mạng lưới trích dẫn khoa học (\textit{Scientific Citation Graph}) mã hóa đồng thời hai nguồn thông tin bổ trợ: (i) ngữ nghĩa nội dung (tiêu đề, tóm tắt, thuật ngữ chuyên ngành) và (ii) cấu trúc kế thừa tri thức theo thời gian (ai kế thừa, so sánh hay mở rộng ai).
+
+Tuy nhiên, các hệ thống phân tích thư mục truyền thống thường giải quyết từng tác vụ đơn lẻ trên các bản sao dữ liệu rời rạc, dẫn đến sự thiếu nhất quán về tập đỉnh/cạnh, lặp lại chi phí tính toán và dễ mắc sai lệch phương pháp luận. Trong dự án này, chúng tôi thiết kế và xây dựng hệ thống \textbf{Unified Citation Graph ML \& Multi-Hop Graph-RAG (F0--F5)} trên kho dữ liệu thực tế gồm \textbf{130{,}694} bài báo từ 8 hội nghị và tạp chí hàng đầu (NeurIPS, AAAI, CVPR, ICML, ICLR, ECCV, ICCV, JMLR) cùng \textbf{5{,}510{,}628} liên kết trích dẫn thô. Toàn bộ sáu mô-đun vận hành trên một kiến trúc dữ liệu thống nhất (\textit{Single Source of Truth}), bảo đảm tính nhất quán, khả năng tái lập (\textit{reproducibility}) và kiểm soát chặt chẽ rò rỉ dữ liệu theo cả chiều thời gian lẫn cấu trúc.
+
+\subsection{Phát biểu Bài toán và Bốn Thách thức Cốt lõi}
+Xét kho dữ liệu khoa học thô $\mathcal{D}_{\text{raw}} = (\mathcal{P}_{\text{raw}}, \mathcal{R}_{\text{raw}})$, trong đó mỗi bài báo $v \in \mathcal{P}_{\text{raw}}$ mang siêu dữ liệu $\langle \text{id}_v, \text{title}_v, \text{abstract}_v, y_v, \text{venue}_v, c_v \rangle$ và $\mathcal{R}_{\text{raw}}$ là ánh xạ danh sách tham khảo. Mục tiêu tổng quát của hệ thống là từ $\mathcal{D}_{\text{raw}}$ xây dựng đồ thị trích dẫn chuẩn hóa $G_{\text{cite}}$ và đồ thị dòng chảy tri thức không chu trình $G_{\text{flow}}$, qua đó giải quyết đồng thời năm bài toán phân tích khoa học liên kết: phân loại vai trò bài báo và độ mạnh kế thừa cạnh (\textbf{F1}), định lượng công trình nền tảng và dự báo tăng trưởng (\textbf{F3}), tái dựng chuỗi tiến hóa cột mốc (\textbf{F2}), gợi ý trích dẫn khởi động lạnh (\textbf{F4}) và hỏi đáp học thuật đa bước có kiểm chứng trích dẫn (\textbf{F5}).
+
+Quá trình thiết kế hệ thống đối mặt với bốn thách thức khoa học cốt lõi sau:
+
+\begin{enumerate}[leftmargin=*, label=\textbf{Thách thức \arabic*:}]
+  \item \textbf{Dữ liệu không đồng nhất, khuyết thiếu thông tin và nhiễu cấu trúc.}
+  Kiểm kê thực tế trên $\mathcal{D}_{\text{raw}}$ cho thấy có \textbf{1{,}991} bài báo chỉ có tiêu đề (\textit{title-only}, thiếu tóm tắt), một số bản ghi thiếu danh sách tài liệu tham khảo, tồn tại \textbf{3{,}038{,}774} liên kết trích dẫn trỏ tới \textbf{634{,}210} bài báo ngoài tập dữ liệu chính (\textit{outside-corpus}), các bản ghi trùng lặp hoặc phiên bản tiền ấn phẩm/hội nghị có tiêu đề sai khác nhỏ, cùng các cạnh trích dẫn ngược thời gian hoặc tạo thành chu trình trong cùng năm xuất bản. Nếu điền giá trị 0 tùy tiện cho dữ liệu khuyết hoặc bỏ qua chu trình, các thuật toán xếp hạng đồ thị và quy hoạch động trên DAG sẽ sụp đổ hoặc học sai quy luật.
+
+  \item \textbf{Ngữ nghĩa bất đối xứng của cạnh trích dẫn và thiên lệch bài tổng quan.}
+  Một liên kết trích dẫn không đồng nghĩa với sự kế thừa phương pháp: nhiều trích dẫn chỉ mang tính giới thiệu bối cảnh (\textit{Background}) hoặc đối chiếu thực nghiệm (\textit{Compares}), chỉ một tỷ lệ nhỏ thực sự phát triển tiếp ý tưởng lõi (\textit{Core\_Extends}). Đồng thời, các bài báo tổng quan (\textit{Survey/Review}) thường có bậc ra và bậc vào rất lớn, dễ chiếm vị trí đầu trong bảng xếp hạng uy tín hoặc trở thành ``đường tắt'' làm sai lệch chuỗi tiến hóa công trình nghiên cứu gốc. Đặc biệt, thước đo số hậu duệ 3 bước (\texttt{desc\_3hop}) trên đồ thị cạnh mạnh vẫn có khoảng $20.1\%$ bài báo nhận giá trị bằng 0 dù có trích dẫn kế thừa, đòi hỏi bổ sung tín hiệu bằng chứng kế thừa liên tục.
+
+  \item \textbf{Rò rỉ dữ liệu theo thời gian và cấu trúc (\textit{Temporal \& Structural Leakage}).}
+  Khi đánh giá bài báo trong quá khứ (ví dụ mốc $T=2021$) hoặc gợi ý tài liệu cho bản thảo mới (\textit{Cold-Start}), mô hình không được phép truy cập bất kỳ cạnh trích dẫn, chỉ số PageRank hay điểm nền tảng nào được tính từ các bài báo xuất bản sau thời điểm quan sát. Tương tự, ở bài toán học có giám sát trên cạnh (F1) hay đánh giá đường đi tiến hóa (F2), việc chia tập ngẫu nhiên theo cạnh hoặc giữ lại bài báo tổng quan tạo truy vấn sẽ khiến mô hình học thuộc ngữ cảnh (\textit{label leakage}).
+
+  \item \textbf{Đứt gãy ngữ cảnh đa bước và ảo giác trích dẫn trong Graph-RAG.}
+  Trên đồ thị thưa, truy xuất văn bản thuần túy thường bỏ sót các bài báo trung gian nối hai nhánh nghiên cứu; ngược lại, mở rộng đồ thị vô hướng không kiểm soát lại kéo theo nhiễu ngữ nghĩa. Nguy hiểm hơn, khi một bài báo \textit{title-only} đóng vai trò nút cầu nối, việc đưa nút đó vào ngữ cảnh tóm tắt cho mô hình ngôn ngữ lớn (LLM) dễ gây ra hiện tượng tự suy diễn nội dung và sinh mã trích dẫn giả mạo (\textit{citation hallucination}).
+\end{enumerate}
+
+\subsection{Kiến trúc Hợp nhất Single Source of Truth}
+Để giải quyết toàn diện bốn thách thức trên, dự án áp dụng kiến trúc đường ống phân tầng theo nguyên lý \textbf{Single Source of Truth} (Hình~\ref{fig:system_architecture}). Toàn bộ siêu tham số, đường dẫn và mốc thời gian được quản lý tập trung tại tệp \texttt{configs/config.yaml}. Giai đoạn tiền xử lý \textbf{F0} thực hiện chuẩn hóa duy nhất một lần để xuất các bảng chuẩn (\texttt{nodes.parquet}, \texttt{edges\_cite.parquet}, \texttt{edges\_flow.parquet}, \texttt{embeddings\_specter128.npy}). Tiếp theo, mô-đun \textbf{F1} cung cấp ước lượng ngoài mẫu (\textit{Out-of-Fold}, OOF) cho xác suất bài tổng quan $P_{\text{survey}}$, nhãn lĩnh vực và độ mạnh kế thừa cạnh $w_{\text{salience}}$. Mô-đun \textbf{F3} tiêu thụ đầu ra của F0 và F1 tại từng lát cắt năm $T \in \{2021, 2023, 2026\}$ để xuất các bảng điểm nền tảng bất biến theo thời gian. Cuối cùng, ba mô-đun ứng dụng \textbf{F2}, \textbf{F4} và \textbf{F5} khai thác đồng bộ kho tri thức đã chuẩn hóa mà không gây xung đột định nghĩa hay rò rỉ tương lai.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.9cm and 1.1cm,
+    module/.style={
+      rectangle, rounded corners=4pt, draw=navyblue, thick, fill=slatebg,
+      text width=3.4cm, align=center, minimum height=1.35cm, font=\small
+    },
+    storage/.style={
+      cylinder, shape border rotate=90, aspect=0.22, draw=tealgreen, thick, fill=tealgreen!8,
+      text width=3.2cm, align=center, minimum height=1.15cm, font=\footnotesize
+    },
+    app/.style={
+      rectangle, rounded corners=4pt, draw=amberaccent, thick, fill=amberaccent!8,
+      text width=3.6cm, align=center, minimum height=1.45cm, font=\small
+    },
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, color=navyblue},
+    dataarrow/.style={-{Stealth[length=2.2mm]}, dashed, thick, color=tealgreen}
+  ]
+    % Hàng trên: Khởi đầu & Kho chuẩn
+    \node[module] (raw) {\textbf{Dữ liệu thô (\texttt{data/raw/})}\\130{,}694 bài báo JSONL\\5.51M liên kết tham khảo};
+    \node[module, right=of raw] (f0) {\textbf{F0: Tiền xử lý \& DAG}\\MinHash LSH, Embed 128-D\\Tarjan SCC $\rightarrow G_{\text{flow}}$};
+    \node[storage, right=of f0] (ssot) {\textbf{Single Source of Truth}\\\texttt{nodes/edges*.parquet}\\\texttt{embeddings\_specter128.npy}};
+
+    % Hàng giữa: F1 và F3
+    \node[module, below=1.1cm of f0] (f1) {\textbf{F1: Vai trò \& Salience}\\LightGBM 5-Fold OOF\\$P_{\text{survey}}$, $w_{\text{salience}}$, $G_{\text{core}}$};
+    \node[module, right=of f1] (f3) {\textbf{F3: Công trình Nền tảng}\\Lát cắt $T \in \{2021,2023,2026\}$\\$S_{\text{seminal}}, S_{\text{window}}$ \& ML Growth};
+
+    % Hàng dưới: F2, F4, F5
+    \node[app, below=1.2cm of raw, xshift=0.3cm] (f2) {\textbf{F2: Đường đi Tiến hóa}\\Xóa Survey, cầu nối 2-hop\\Log-SPC, Perceptron, DAG-Viterbi};
+    \node[app, below=1.2cm of f1] (f4) {\textbf{F4: Gợi ý Bản nháp}\\Cold-Start 2 kênh, Ego-PPR\\LambdaMART \& Submodular};
+    \node[app, below=1.2cm of f3] (f5) {\textbf{F5: Multi-Hop Graph-RAG}\\HippoRAG-2 Filter, Salience-PPR\\PCST/Bridge \& ALCE Check};
+
+    % Kết nối chính
+    \draw[arrow] (raw) -- (f0);
+    \draw[dataarrow] (f0) -- (ssot);
+    \draw[dataarrow] (ssot.south) |- ($(f1.north)+(0,0.35)$) -| (f1.north);
+    \draw[arrow] (f1) -- (f3);
+    \draw[dataarrow] (ssot.south) -- (f3.north);
+
+    \draw[arrow] (f3.south) -- ++(0,-0.45) -| (f2.north);
+    \draw[arrow] (f3.south) -- ++(0,-0.45) -| (f4.north);
+    \draw[arrow] (f3.south) -- (f5.north);
+
+    \draw[dataarrow] (f1.south) -- ++(0,-0.32) -| (f2.north);
+    \draw[dataarrow] (f1.south) -- (f4.north);
+  \end{tikzpicture}%
+  }
+  \caption{Kiến trúc tổng thể hệ thống Unified Citation Graph ML \& Multi-Hop Graph-RAG theo mô hình Single Source of Truth (F0 $\rightarrow$ F1 $\rightarrow$ F3 $\rightarrow$ \{F2, F4, F5\}).}
+  \label{fig:system_architecture}
+\end{figure}
+
+\subsection{Đóng góp Chính và Cấu trúc Báo cáo}
+Các đóng góp khoa học và kỹ thuật nổi bật của dự án bao gồm:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Quy trình tiền xử lý nhận thức khuyết thiếu và dựng DAG chuẩn mực (F0):} Kết hợp MinHash LSH hai ngưỡng Cosine (phân nhánh giữa bài có tóm tắt và \textit{title-only}), cơ chế sinh embedding 128 chiều tự động chuyển đổi giữa SPECTER và TF-IDF+SVD, cùng thuật toán Tarjan SCC khử chu trình cùng năm theo trọng số tương đồng cực tiểu để đảm bảo đồ thị dòng chảy $G_{\text{flow}}$ là DAG tuyệt đối.
+  \item \textbf{Mô hình hóa ngữ nghĩa cạnh bất đối xứng bảo toàn \texttt{NaN} (F1):} Đề xuất cơ chế tam giác hóa (\textit{Triangulation}) 3 tín hiệu ($s_1, s_2, s_3$) thích ứng theo tính khả dụng dữ liệu và huấn luyện LightGBM 5-Fold \texttt{GroupKFold(src\_old)} giữ nguyên \texttt{NaN} bản địa, kèm kiểm định che đặc trưng không trùng lặp (\textit{Non-Overlapping Feature Test}) chống học vẹt nhãn tự động.
+  \item \textbf{Khung đo lường nền tảng đa lát cắt thời gian và nhánh dự báo ML (F3):} Hợp nhất nhóm chỉ số Uy tín (\textit{Authority}) và Nền tảng (\textit{Foundation}), khắc phục điểm mù \texttt{desc\_3hop = 0} bằng tổng trọng số kế thừa \texttt{credit\_evidence}, khử thiên lệch bài Survey và đối chứng với bộ hồi quy Huber và LambdaMART dự báo tăng trưởng trích dẫn 3 năm ($2021 \rightarrow 2024$).
+  \item \textbf{Hệ thống bài toán ứng dụng tối ưu hiệu năng và chống rò rỉ (F2, F4, F5):} Triển khai nối cầu 2-hop trên $G_{\text{core}}$ và \texttt{DAG-Viterbi} với \texttt{Averaged Structured Perceptron} (F2); \texttt{Local 2-Hop CSR Ego-PPR} dưới $40\text{ ms}$ và đa dạng hóa Submodular cho \textit{Cold-Start} (F4); cùng kiến trúc \texttt{HippoRAG-2} có cô lập cầu nối \textit{title-only} và hậu kiểm \texttt{ALCE Citation F1} (F5).
+  \item \textbf{Giao thức đánh giá độc lập toàn diện:} Xây dựng sẵn 5 tập chuẩn vàng phân tầng, kiểm thử tự động đầu--cuối (\textit{End-to-End Smoke Test}) và sổ tay kiểm định Ablation, Wilcoxon Signed-Rank và SHAP.
+\end{enumerate}
+
+Phần còn lại của báo cáo được tổ chức như sau: Mục~\ref{sec:data_processing} trình bày chi tiết kiểm kê dữ liệu gốc và toàn bộ quy trình tiền xử lý F0. Mục~\ref{sec:methodology} phân tích sâu cơ sở toán học và thuật toán của năm mô-đun F1, F3, F2, F4 và F5. Mục~\ref{sec:experimental_protocol} mô tả cấu hình thực nghiệm, giao thức chuẩn vàng 3 tầng, thiết kế kiểm định thống kê và trạng thái kiểm chứng hiện tại. Cuối cùng, Mục~\ref{sec:conclusion} tổng kết các kết quả đạt được, hạn chế và hướng phát triển tiếp theo.

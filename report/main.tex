@@ -1,0 +1,160 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==============================================================================
+% HỖ TRỢ ĐA TRÌNH BIÊN DỊCH (pdfLaTeX, XeLaTeX, LuaLaTeX) CHO TIẾNG VIỆT
+% ==============================================================================
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage[vietnamese]{babel}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage[vietnamese]{babel}
+\fi
+
+% ==============================================================================
+% BỐ CỤC TRANG, TOÁN HỌC, BẢNG BIỂU VÀ ĐỒ HỌA KHOA HỌC
+% ==============================================================================
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.2cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.2}
+\setlength{\parskip}{0.4em}
+
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{mathtools}
+\usepackage{booktabs,array,tabularx,longtable,multirow,makecell}
+\usepackage{graphicx,float,caption,subcaption}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+
+% Bảng màu học thuật trang nhã
+\definecolor{navyblue}{RGB}{20,54,93}
+\definecolor{tealgreen}{RGB}{15,118,110}
+\definecolor{slatebg}{RGB}{244,247,250}
+\definecolor{amberaccent}{RGB}{180,83,9}
+\definecolor{crimsonaccent}{RGB}{153,27,27}
+\definecolor{bordergray}{RGB}{203,213,225}
+
+% TikZ & PGFPlots (luôn nạp thư viện babel ngay sau tikz để tránh xung đột cú pháp)
+\usepackage{tikz}
+\usetikzlibrary{babel,arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% Thuật toán
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\floatname{algorithm}{Thuật toán}
+\algrenewcommand\algorithmicrequire{\textbf{Đầu vào:}}
+\algrenewcommand\algorithmicensure{\textbf{Đầu ra:}}
+
+% Header & Footer
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray} Nhóm 12 -- Nhập môn Khoa học Dữ liệu (20261)}
+\fancyhead[R]{\small\color{gray} Unified Citation Graph ML \& Multi-Hop Graph-RAG}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Tài liệu tham khảo & Liên kết siêu văn bản
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[unicode,colorlinks=true,linkcolor=navyblue,citecolor=tealgreen,urlcolor=navyblue,bookmarksnumbered=true]{hyperref}
+
+% Môi trường định nghĩa / nguyên lý chống rò rỉ
+\theoremstyle{definition}
+\newtheorem{definition}{Định nghĩa}[section]
+\newtheorem{principle}{Nguyên tắc Thiết kế}[section]
+
+% Lệnh hỗ trợ bảng cột X căn trái
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+% ==============================================================================
+% TRANG BÌA HỌC THUẬT
+% ==============================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{0.8cm}
+  {\large\bfseries\color{navyblue} BÁO CÁO KHOA HỌC DỰ ÁN MÔN HỌC\par}
+  \vspace{0.2cm}
+  {\normalsize NHẬP MÔN KHOA HỌC DỮ LIỆU (INTRODUCTION TO DATA SCIENCE) -- HỌC KỲ 20261\par}
+  \vspace{0.5cm}
+  \rule{\textwidth}{1.5pt}\\[0.6cm]
+
+  {\LARGE\bfseries\color{navyblue}
+    HỆ THỐNG HỌC MÁY ĐỒ THỊ TRÍCH DẪN HỢP NHẤT VÀ HỎI ĐÁP ĐA BƯỚC DỰA TRÊN ĐỒ THỊ TRI THỨC (F0--F5)\par}
+  \vspace{0.35cm}
+  {\large\itshape Unified Citation Graph Machine Learning \& Multi-Hop Graph-RAG: Kiến trúc Single Source of Truth, Khử thiên kiến Thời gian và Xếp hạng Kế thừa Học thuật\par}
+
+  \vspace{0.5cm}
+  \rule{\textwidth}{1.5pt}\\[1.2cm]
+
+  \begin{minipage}{0.88\textwidth}
+    \centering
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}ll@{}}
+      \textbf{Nhóm thực hiện:} & Nhóm 12 (20261\_Group12\_Intro2DataScience) \\
+      \textbf{Phạm vi dữ liệu:} & 130{,}694 bài báo khoa học \& 5{,}510{,}628 liên kết trích dẫn (2010--2026) \\
+      \textbf{Kiến trúc cốt lõi:} & Pipeline F0 $\rightarrow$ F1 $\rightarrow$ F3 $\rightarrow$ \{F2, F4, F5\} \\
+      \textbf{Cấu hình chuẩn:} & \texttt{configs/config.yaml} (Seed = 42, Single Source of Truth) \\
+    \end{tabular}
+  \end{minipage}
+
+  \vfill
+
+  \fcolorbox{bordergray}{slatebg}{%
+    \begin{minipage}{0.90\textwidth}
+      \vspace{0.3cm}
+      \small
+      \textbf{Ghi chú minh bạch khoa học:} Báo cáo này trình bày chi tiết cơ sở lý thuyết, kiến trúc tiền xử lý dữ liệu (F0) và phương pháp luận toán học của toàn bộ 6 mô-đun (F0--F5) dựa trực tiếp trên mã nguồn đã hoàn thiện và kiểm kê dữ liệu gốc thực tế. Các kết quả kiểm thử tự động (\textit{End-to-End Smoke Test}) và chạy thử nghiệm trên tập mẫu dữ liệu thật được báo cáo trung thực; các bảng thực nghiệm quy mô toàn tập (130{,}694 bài báo) được thiết kế sẵn giao thức kiểm định độc lập và sẽ được điền sau khi hoàn tất thu thập tập chuẩn vàng thủ công (\textit{Ground Truth}).
+      \vspace{0.3cm}
+    \end{minipage}%
+  }
+
+  \vspace{1.0cm}
+  {\normalsize Tháng 12 năm 2026\par}
+\end{titlepage}
+
+% ==============================================================================
+% TÓM TẮT (VIETNAMESE) & ABSTRACT (ENGLISH)
+% ==============================================================================
+\pagenumbering{roman}
+\begin{abstract}
+\noindent
+Phân tích mạng lưới trích dẫn khoa học quy mô lớn đặt ra nhiều thách thức liên hoàn: dữ liệu thô chứa bài báo trùng lặp, thiếu tóm tắt (\textit{title-only}), thiếu danh sách tham khảo và chu trình trích dẫn cùng năm; cạnh trích dẫn mang ngữ nghĩa bất đối xứng giữa trích dẫn nền tảng và trích dẫn kế thừa thực chất; đánh giá công trình nền tảng dễ bị thiên lệch theo tuổi đời và bài báo tổng quan (\textit{Survey}); trong khi các hệ thống hỏi đáp học thuật (\textit{Graph-RAG}) thường gặp hiện tượng đứt gãy ngữ cảnh đa bước và ảo giác trích dẫn. Trong báo cáo này, chúng tôi trình bày thiết kế và hiện thực hóa một hệ thống học máy đồ thị trích dẫn hợp nhất theo kiến trúc \textbf{Single Source of Truth} gồm sáu mô-đun liên kết chặt chẽ (\textbf{F0--F5}), được kiểm chứng trên kho dữ liệu kiểm kê thực tế gồm \textbf{130{,}694} bài báo (2010--2026) từ 8 hội nghị/tạp chí hàng đầu về Trí tuệ Nhân tạo và Học máy cùng \textbf{5{,}510{,}628} liên kết trích dẫn.
+
+Trọng tâm của báo cáo tập trung sâu vào ba trụ cột: (i) \textbf{Tiền xử lý dữ liệu nhận thức khuyết thiếu (F0)} sử dụng băm nhạy cục bộ MinHash LSH kết hợp xác minh Cosine hai nhánh, biểu diễn vector ngữ nghĩa 128 chiều chuẩn hóa $L_2$ với cơ chế dự phòng đa tầng, và giải thuật thành phần liên thông mạnh Tarjan SCC nhằm chuyển đổi đồ thị trích dẫn thành đồ thị có hướng không chu trình nghiêm ngặt $G_{\text{flow}}$; (ii) \textbf{Phương pháp luận học máy đồ thị và truy xuất đa bước (F1--F5)}, bao gồm chấm điểm độ mạnh kế thừa cạnh $w_{\text{salience}}$ bằng LightGBM 5-Fold Out-of-Fold (\texttt{GroupKFold}) bảo toàn nguyên bản giá trị khuyết \texttt{NaN}, khung định lượng uy tín và tính nền tảng tham số hóa theo lát cắt thời gian \texttt{obs\_year}, trích xuất đường đi tiến hóa bằng quy hoạch động \texttt{DAG-Viterbi} và \texttt{Averaged Structured Perceptron} trên \texttt{Log-SPC}, gợi ý tài liệu tham khảo khởi động lạnh (\textit{Cold-Start}) với \texttt{Local CSR Ego-PPR} dưới $40\text{ ms}$ và đa dạng hóa Submodular, cùng kiến trúc hỏi đáp đa bước \texttt{HippoRAG-2} tích hợp bộ lọc nhận diện, nối cầu liên thông \texttt{PCST/Shortest-Path} bảo vệ nút \texttt{title-only} và hậu kiểm trích dẫn \texttt{ALCE}; và (iii) \textbf{Giao thức kiểm định khoa học độc lập} với 5 tập chuẩn vàng 3 tầng, kiểm định phi tham số Wilcoxon Signed-Rank, Mann-Whitney U và giải thích mô hình SHAP.
+\end{abstract}
+
+\vspace{0.5em}
+\begin{center}
+  \textbf{Từ khóa:} Đồ thị trích dẫn khoa học; Đồ thị có hướng không chu trình (DAG); Khử trùng lặp MinHash LSH; LightGBM OOF; Chống rò rỉ dữ liệu theo thời gian; DAG-Viterbi; Personalized PageRank; Multi-Hop Graph-RAG; ALCE.
+\end{center}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+\pagenumbering{arabic}
+
+% ==============================================================================
+% NỘI DUNG CHÍNH
+% ==============================================================================
+\input{sections/01_introduction}
+\input{sections/02_data_processing}
+\input{sections/03_methodology}
+\input{sections/04_experimental_protocol}
+\input{sections/05_conclusion}
+
+% ==============================================================================
+% TÀI LIỆU THAM KHẢO
+% ==============================================================================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

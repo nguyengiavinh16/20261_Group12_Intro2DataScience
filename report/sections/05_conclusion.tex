@@ -1,0 +1,22 @@
+\section{Kết luận và Hướng Phát triển}
+\label{sec:conclusion}
+
+\subsection{Tổng kết Đóng góp}
+Báo cáo đã trình bày toàn diện thiết kế khoa học, quy trình tiền xử lý dữ liệu (F0) và phương pháp luận của hệ thống \textbf{Unified Citation Graph ML \& Multi-Hop Graph-RAG (F0--F5)} trên kho dữ liệu thực tế gồm 130{,}694 bài báo khoa học và 5{,}510{,}628 liên kết trích dẫn. Bằng việc hợp nhất toàn bộ quy trình dưới kiến trúc \textit{Single Source of Truth}, hệ thống đã giải quyết đồng bộ bốn thách thức lớn của khai phá đồ thị trích dẫn: (1) xử lý minh bạch dữ liệu khuyết thiếu (\textit{title-only}, thiếu tham khảo) và triệt tiêu chu trình cùng năm bằng Tarjan SCC; (2) phân tách ngữ nghĩa cạnh trích dẫn bằng cơ chế tam giác hóa và LightGBM 5-Fold \texttt{GroupKFold} OOF bảo toàn \texttt{NaN}; (3) chuẩn hóa đánh giá công trình nền tảng theo lát cắt thời gian $T$ và nhóm năm sinh, khắc phục điểm mù \texttt{desc\_3hop} bằng \texttt{credit\_evidence}; và (4) triển khai ba ứng dụng đầu cuối chống rò rỉ gồm trích xuất chuỗi tiến hóa \texttt{DAG-Viterbi}, gợi ý bản nháp \textit{Cold-Start} với \texttt{Local CSR Ego-PPR} dưới $40\text{ ms}$, cùng hệ thống hỏi đáp \texttt{HippoRAG-2} cô lập cầu nối \textit{title-only} và hậu kiểm \texttt{ALCE}.
+
+\subsection{Hạn chế Hiện tại}
+Bên cạnh các ưu điểm về kiến trúc, dự án vẫn còn một số hạn chế cần lưu ý:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Phạm vi cạnh ngoại vi (\textit{Outside-Corpus}):} Hiện có 3{,}038{,}774 liên kết trích dẫn ($55.14\%$) trỏ tới 634{,}210 bài báo ngoài tập 8 hội nghị chính chưa được nạp siêu dữ liệu. Việc giữ \texttt{include\_external\_nodes: false} giúp bảo đảm độ sạch dữ liệu nhưng có thể đánh giá thấp độ phủ tham khảo của một số bài báo liên ngành.
+  \item \textbf{Phụ thuộc tạm thời vào nhãn Silver và kiểm thử nhỏ:} Toàn bộ khung mã nguồn đã vượt qua kiểm thử tích hợp đầu--cuối và chạy thử nghiệm F0 trên 500 bản ghi thật, tuy nhiên các chỉ số đánh giá quy mô 130{,}694 bài báo vẫn cần hoàn tất quá trình thu thập dữ liệu chuẩn vàng thủ công (F1 Gold Audit, F3 3-Tier GT, F5 150 QA) và thực thi đường ống toàn phần.
+  \item \textbf{Năng lực tính toán cho biểu diễn ngôn ngữ sâu:} Chế độ dự phòng TF-IDF + TruncatedSVD bảo đảm tính khả chạy trên mọi máy CPU, song việc kích hoạt mô hình \texttt{allenai-specter} trên toàn bộ 130{,}694 bài báo sẽ đòi hỏi môi trường PyTorch/CUDA ổn định để tối ưu độ chính xác ngữ nghĩa.
+\end{enumerate}
+
+\subsection{Hướng Phát triển Tiếp theo}
+Trong giai đoạn tiếp theo, nhóm đặt mục tiêu hoàn thiện bốn hạng mục trọng tâm:
+\begin{enumerate}[leftmargin=*]
+  \item Hoàn tất gán nhãn tay cho tập \texttt{f1\_edge\_audit\_gold.csv} (210--500 cạnh, đạt Cohen's $\kappa \ge 0.80$), tổng hợp danh sách giải thưởng cho ba tầng chuẩn vàng F3 và hoàn thiện bộ 150 câu hỏi đa bước \texttt{f5\_multihop\_qa\_150.json}.
+  \item Kích hoạt chạy toàn bộ đường ống \texttt{python -m src.run\_pipeline --stage all} trên toàn tập 130{,}694 bài báo với backend \texttt{allenai-specter} trên môi trường GPU, sau đó xuất đầy đủ bảng Ablation, kiểm định Wilcoxon và biểu đồ SHAP từ \texttt{notebooks/01\_ablation\_and\_wilcoxon.ipynb}.
+  \item Tích hợp thêm siêu dữ liệu từ Semantic Scholar / OpenAlex cho tập 634{,}210 bài báo ngoại vi thông qua tham số \texttt{optional\_external\_papers} để đánh giá tác động mở rộng biên đồ thị.
+  \item Triển khai giao diện trực quan hóa chuỗi tiến hóa DAG (F2) và truy vết chứng cứ trích dẫn ALCE (F5) phục vụ tra cứu học thuật tương tác.
+\end{enumerate}
