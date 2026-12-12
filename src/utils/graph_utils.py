@@ -131,8 +131,8 @@ def local_ego_ppr(
 def compute_pagerank_csr(
     adj_csr: csr_matrix,
     alpha: float = 0.85,
-    max_iter: int = 50,
-    tol: float = 1e-6,
+    max_iter: int = 300,
+    tol: float = 1e-10,
 ) -> np.ndarray:
     """Tính PageRank toàn đồ thị bằng ma trận thưa CSR (hội tụ nhanh trên 5M cạnh)."""
     n = adj_csr.shape[0]
@@ -160,8 +160,8 @@ def compute_pagerank_csr(
 
 def compute_hits_authority_csr(
     adj_csr: csr_matrix,
-    max_iter: int = 30,
-    tol: float = 1e-6,
+    max_iter: int = 500,
+    tol: float = 1e-10,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Tính cặp điểm HITS (Authority, Hub) trên đồ thị trích dẫn G_cite (mới -> cũ)."""
     n = adj_csr.shape[0]
@@ -189,15 +189,54 @@ def compute_hits_authority_csr(
 
 
 def compute_kcore_undirected(num_nodes: int, src_idx: np.ndarray, dst_idx: np.ndarray) -> np.ndarray:
-    """Tính chỉ số K-core trên đồ thị vô hướng không có self-loop."""
-    import networkx as nx
+    """Tính chỉ số K-core O(m) bằng thuật toán Batagelj-Zaversnik trực tiếp trên ma trận CSR đối xứng."""
+    if num_nodes <= 0:
+        return np.zeros(0, dtype=np.int32)
+    src = np.asarray(src_idx, dtype=np.int64)
+    dst = np.asarray(dst_idx, dtype=np.int64)
+    if len(src) == 0:
+        return np.zeros(num_nodes, dtype=np.int32)
 
-    g = nx.Graph()
-    g.add_nodes_from(range(num_nodes))
-    edges = [(int(u), int(v)) for u, v in zip(src_idx, dst_idx) if u != v]
-    g.add_edges_from(edges)
-    core_map = nx.core_number(g)
-    out = np.zeros(num_nodes, dtype=np.int32)
-    for nid, c in core_map.items():
-        out[int(nid)] = int(c)
-    return out
+    valid = (src >= 0) & (src < num_nodes) & (dst >= 0) & (dst < num_nodes) & (src != dst)
+    src, dst = src[valid], dst[valid]
+    if len(src) == 0:
+        return np.zeros(num_nodes, dtype=np.int32)
+
+    adj = csr_matrix((np.ones(len(src), dtype=np.int8), (src, dst)), shape=(num_nodes, num_nodes), dtype=np.int8)
+    sym = ((adj + adj.T) > 0).astype(np.int8).tocsr()
+    sym.setdiag(0)
+    sym.eliminate_zeros()
+
+    indptr = sym.indptr.tolist()
+    indices = sym.indices.tolist()
+    deg = np.diff(sym.indptr).astype(np.int64)
+    max_deg = int(deg.max()) if num_nodes > 0 else 0
+
+    order = np.argsort(deg, kind="stable")
+    vert = order.tolist()
+    pos = np.empty(num_nodes, dtype=np.int64)
+    pos[order] = np.arange(num_nodes, dtype=np.int64)
+    pos_list = pos.tolist()
+
+    cnt = np.bincount(deg, minlength=max_deg + 1)
+    bin_start = np.concatenate([[0], np.cumsum(cnt)[:-1]]).tolist()
+    deg_list = deg.tolist()
+
+    for i in range(num_nodes):
+        v = vert[i]
+        dv = deg_list[v]
+        for u in indices[indptr[v] : indptr[v + 1]]:
+            du = deg_list[u]
+            if du > dv:
+                pu = pos_list[u]
+                pw = bin_start[du]
+                w = vert[pw]
+                if u != w:
+                    pos_list[u] = pw
+                    pos_list[w] = pu
+                    vert[pu] = w
+                    vert[pw] = u
+                bin_start[du] += 1
+                deg_list[u] = du - 1
+
+    return np.asarray(deg_list, dtype=np.int32)

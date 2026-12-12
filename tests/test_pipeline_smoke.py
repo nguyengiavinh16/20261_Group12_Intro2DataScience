@@ -51,7 +51,7 @@ import pandas as pd
 from src.f0_preprocess import run_f0_pipeline
 from src.f1_salience_roles import run_f1_pipeline
 from src.f2_lineage_dag import run_f2_pipeline
-from src.f3_foundational import run_f3_pipeline
+from src.f3_foundational import _build_bounded_query_groups, run_f3_pipeline
 from src.f4_draft_recommend import run_f4_pipeline
 from src.f5_graph_rag import build_connected_context, run_f5_pipeline
 from src.utils.eval_utils import verify_alce_citations, wilcoxon_comparison
@@ -320,7 +320,13 @@ def test_end_to_end_pipeline_f0_to_f5(tmp_path: Path) -> None:
     # 3. F3: Kiểm tra lát cắt thời gian T=2021, 2023, 2026 & Ground Truth 3 tầng + ML
     f3_report = run_f3_pipeline(cfg)
     f3_2021 = pd.read_parquet(proc_dir / "f3_scores_2021.parquet")
+    f3_2026 = pd.read_parquet(proc_dir / "f3_scores_2026.parquet")
     assert f3_2021["year"].max() <= 2021, "f3_scores_2021 không được rò rỉ bài năm > 2021"
+    for col in ("S_seminal", "S_seminal_cohort", "S_window"):
+        assert f3_2026[col].notna().all(), f"{col} không được chứa NaN cho downstream"
+    for col in ("cluster", "status", "cohort_level", "quadrant", "S_window_strict"):
+        assert col in f3_2026.columns, f"Thiếu cột {col} trong f3_scores_2026"
+    assert "diagnostics" in f3_report and "age_bias_rho" in f3_report["diagnostics"]
     assert f3_report["tier1_test_of_time"]["status"] == "evaluated"
     assert f3_report["tier2_best_papers"]["status"] == "evaluated"
     assert f3_report["tier3_oral_vs_poster"]["status"] == "evaluated"
@@ -361,3 +367,20 @@ def test_end_to_end_pipeline_f0_to_f5(tmp_path: Path) -> None:
     assert alce_check["hallucinated_ids"] == ["FAKE_999"]
     w_res = wilcoxon_comparison([0.8, 0.7, 0.9, 0.85, 0.75, 0.88], [0.5, 0.5, 0.6, 0.55, 0.5, 0.6])
     assert w_res["significant_005"] is True
+
+
+def test_f3_bounded_query_groups_exceeding_10000() -> None:
+    """Đảm bảo _build_bounded_query_groups chia nhỏ nhóm > 10,000 dòng thành <= max_query_size."""
+    n_rows = 29512
+    rng = np.random.default_rng(42)
+    df_syn = pd.DataFrame(
+        {
+            "year": np.where(np.arange(n_rows) < 15000, 2020, rng.integers(2015, 2021, size=n_rows)),
+            "cluster": np.where(np.arange(n_rows) < 15000, 0, rng.integers(0, 12, size=n_rows)),
+        }
+    )
+    order, groups = _build_bounded_query_groups(df_syn, max_query_size=2000, seed=42)
+    assert len(order) == n_rows
+    assert sum(groups) == n_rows
+    assert max(groups) <= 2000 < 10000
+    assert min(groups) >= 2

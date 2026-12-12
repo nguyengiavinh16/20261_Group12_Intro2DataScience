@@ -47,11 +47,22 @@ f3:
     longevity: 0.30
     desc_3hop: 0.20
     credit_evidence: 0.20
+  w_auth: 0.50
   window_years: 5
+  min_age: 2
+  min_citers: 5
+  min_cohort: 30
+  shrink_m: 5.0
+  credit_gamma: 0.50
+  core_hops: 3
+  n_clusters: 20
+  min_cluster_size: 10
   survey_prob_thresh: 0.50
   survey_min_out_deg: 15
+  survey_penalty: 0.50
   ml_base_year: 2021
   ml_target_year: 2024
+  ml_max_query_size: 2000
 
 f2:
   top_k_retrieval: 250
