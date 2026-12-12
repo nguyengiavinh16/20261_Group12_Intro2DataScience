@@ -1,1 +1,48 @@
 title,norm_title,venue,paper_year,award_year,award_name
+Secrets of optical flow estimation and their principles,secrets of optical flow estimation and their principles,CVPR,2010,2020,CVPR Longuet-Higgins Prize
+BRIEF: Binary Robust Independent Elementary Features,brief binary robust independent elementary features,ECCV,2010,2020,ECCV Koenderink Prize
+Improving the Fisher Kernel for Large-Scale Image Classification,improving the fisher kernel for large scale image classification,ECCV,2010,2020,ECCV Koenderink Prize
+Online Learning for Latent Dirichlet Allocation,online learning for latent dirichlet allocation,NeurIPS,2010,2021,NeurIPS Test of Time Award
+Baby talk: Understanding and generating simple image descriptions,baby talk understanding and generating simple image descriptions,CVPR,2011,2021,CVPR Longuet-Higgins Prize
+Real-time human pose recognition in parts from single depth images,real time human pose recognition in parts from single depth images,CVPR,2011,2021,CVPR Longuet-Higgins Prize
+HMDB: A large video database for human motion recognition,hmdb a large video database for human motion recognition,ICCV,2011,2021,ICCV Helmholtz Prize
+ORB: An efficient alternative to SIFT or SURF,orb an efficient alternative to sift or surf,ICCV,2011,2021,ICCV Helmholtz Prize
+Bayesian Learning via Stochastic Gradient Langevin Dynamics,bayesian learning via stochastic gradient langevin dynamics,ICML,2011,2021,ICML Test of Time Award
+HOGWILD!: A Lock-Free Approach to Parallelizing Stochastic Gradient Descent,hogwild a lock free approach to parallelizing stochastic gradient descent,NeurIPS,2011,2020,NeurIPS Test of Time Award
+Are we ready for autonomous driving? The KITTI vision benchmark suite,are we ready for autonomous driving the kitti vision benchmark suite,CVPR,2012,2022,CVPR Longuet-Higgins Prize
+A Naturalistic Open Source Movie for Optical Flow Evaluation,a naturalistic open source movie for optical flow evaluation,ECCV,2012,2022,ECCV Koenderink Prize
+Indoor Segmentation and Support Inference from RGBD Images,indoor segmentation and support inference from rgbd images,ECCV,2012,2022,ECCV Koenderink Prize
+Building high-level features using large scale unsupervised learning,appendix building high level features using large scale unsupervised learning,ICML,2012,2022,ICML Test of Time Honorable Mention
+On Causal and Anticausal Learning,on causal and anticausal learning,ICML,2012,2022,ICML Test of Time Honorable Mention
+Poisoning Attacks against Support Vector Machines,poisoning attacks against support vector machines,ICML,2012,2022,ICML Test of Time Award
+ImageNet Classification with Deep Convolutional Neural Networks,imagenet classification with deep convolutional neural networks,NeurIPS,2012,2022,NeurIPS Test of Time Award
+Online Object Tracking: A Benchmark,online object tracking a benchmark,CVPR,2013,2023,CVPR Longuet-Higgins Prize
+Action Recognition with Improved Trajectories,action recognition with improved trajectories,ICCV,2013,2023,ICCV Helmholtz Prize
+Deep Canonical Correlation Analysis,deep canonical correlation analysis,ICML,2013,2023,ICML Test of Time Runner-Up
+Learning Fair Representations,learning fair representations,ICML,2013,2023,ICML Test of Time Award
+Making a Science of Model Search: Hyperparameter Optimization in Hundreds of Dimensions for Vision Architectures,making a science of model search hyperparameter optimization in hundreds of dimensions for vision architectures,ICML,2013,2023,ICML Test of Time Runner-Up
+Distributed Representations of Words and Phrases and their Compositionality,distributed representations of words and phrases and their compositionality,NeurIPS,2013,2023,NeurIPS Test of Time Award
+Rich Feature Hierarchies for Accurate Object Detection and Semantic Segmentation,rich feature hierarchies for accurate object detection and semantic segmentation,CVPR,2014,2024,CVPR Longuet-Higgins Prize
+LSD-SLAM: Large-Scale Direct Monocular SLAM,lsd slam large scale direct monocular slam,ECCV,2014,2024,ECCV Koenderink Prize
+Microsoft COCO: Common Objects in Context,microsoft coco common objects in context,ECCV,2014,2024,ECCV Koenderink Prize
+Auto-Encoding Variational Bayes,auto encoding variational bayes,ICLR,2014,2024,ICLR Test of Time Award
+Intriguing properties of neural networks,intriguing properties of neural networks,ICLR,2014,2024,ICLR Test of Time Runner-Up
+DeCAF: A Deep Convolutional Activation Feature for Generic Visual Recognition,decaf a deep convolutional activation feature for generic visual recognition,ICML,2014,2024,ICML Test of Time Award
+Generative Adversarial Nets,generative adversarial nets,NeurIPS,2014,2024,NeurIPS Test of Time Award
+Sequence to Sequence Learning with Neural Networks,sequence to sequence learning with neural networks,NeurIPS,2014,2024,NeurIPS Test of Time Award
+Fully Convolutional Networks for Semantic Segmentation,fully convolutional networks for semantic segmentation,CVPR,2015,2025,CVPR Longuet-Higgins Prize
+Going Deeper with Convolutions,going deeper with convolutions,CVPR,2015,2025,CVPR Longuet-Higgins Prize
+Fast R-CNN,fast r cnn,ICCV,2015,2025,ICCV Helmholtz Prize
+Adam: A Method for Stochastic Optimization,adam a method for stochastic optimization,ICLR,2015,2025,ICLR Test of Time Award
+Neural Machine Translation by Jointly Learning to Align and Translate,neural machine translation by jointly learning to align and translate,ICLR,2015,2025,ICLR Test of Time Runner-Up
+Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift,batch normalization accelerating deep network training by reducing internal covariate shift,ICML,2015,2025,ICML Test of Time Award
+Trust Region Policy Optimization,trust region policy optimization,ICML,2015,2025,ICML Test of Time Honorable Mention
+Variational Inference with Normalizing Flows,variational inference with normalizing flows,ICML,2015,2025,ICML Test of Time Honorable Mention
+Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks,faster r cnn towards real time object detection with region proposal networks,NeurIPS,2015,2025,NeurIPS Test of Time Award
+Deep Residual Learning for Image Recognition,deep residual learning for image recognition,CVPR,2016,2026,CVPR Longuet-Higgins Prize
+"You Only Look Once: Unified, Real-Time Object Detection",you only look once unified real time object detection,CVPR,2016,2026,CVPR Longuet-Higgins Prize
+SSD: Single Shot MultiBox Detector,ssd single shot multibox detector,ECCV,2016,2026,ECCV Koenderink Prize
+Continuous control with deep reinforcement learning,continuous control with deep reinforcement learning,ICLR,2016,2026,ICLR Test of Time Award
+Unsupervised Representation Learning with Deep Convolutional Generative Adversarial Networks,unsupervised representation learning with deep convolutional generative adversarial networks,ICLR,2016,2026,ICLR Test of Time Award
+Asynchronous Methods for Deep Reinforcement Learning,asynchronous methods for deep reinforcement learning,ICML,2016,2026,ICML Test of Time Award
+Equality of Opportunity in Supervised Learning,equality of opportunity in supervised learning,NeurIPS,2016,2026,NeurIPS Test of Time Award

@@ -1,1 +1,124 @@
 title,norm_title,venue,year,award_type
+Recovering from Selection Bias in Causal and Statistical Inference,recovering from selection bias in causal and statistical inference,AAAI,2014,Best/Outstanding Paper
+3D Shape and Indirect Appearance by Structured Light Transport,3d shape and indirect appearance by structured light transport,CVPR,2014,Best Paper Honorable Mention
+Partial Optimality by Pruning for MAP-Inference with General Graphical Models,partial optimality by pruning for map inference with general graphical models,CVPR,2014,Best Student Paper
+What Camera Motion Reveals About Shape with Unknown BRDF,what camera motion reveals about shape with unknown brdf,CVPR,2014,Best/Outstanding Paper
+Large-Scale Object Classification Using Label Relation Graphs,large scale object classification using label relation graphs,ECCV,2014,Best Paper
+Scene Chronology,scene chronology,ECCV,2014,Best Paper
+Visualizing and Understanding Convolutional Networks,visualizing and understanding convolutional networks,ECCV,2014,Best Paper
+Compositional Morphology for Word Representations and Language Modelling,compositional morphology for word representations and language modelling,ICML,2014,Best Application Paper
+Understanding the Limiting Factors of Topic Modeling via Posterior Contraction Analysis,understanding the limiting factors of topic modeling via posterior contraction analysis,ICML,2014,Best/Outstanding Paper
+A* Sampling,a sampling,NeurIPS,2014,Best/Outstanding Paper
+Asymmetric LSH (ALSH) for Sublinear Time Maximum Inner Product Search (MIPS),asymmetric lsh alsh for sublinear time maximum inner product search mips,NeurIPS,2014,Best/Outstanding Paper
+From Non-Negative to General Operator Cost Partitioning,from non negative to general operator cost partitioning,AAAI,2015,Best/Outstanding Paper
+Category-Specific Object Reconstruction from a Single Image,category specific object reconstruction from a single image,CVPR,2015,Best Student Paper
+DynamicFusion: Reconstruction and Tracking of Non-rigid Scenes in Real-Time,dynamicfusion reconstruction and tracking of non rigid scenes in real time,CVPR,2015,Best/Outstanding Paper
+Efficient Globally Optimal Consensus Maximisation with Tree Search,efficient globally optimal consensus maximisation with tree search,CVPR,2015,Best Paper Honorable Mention
+Fully Convolutional Networks for Semantic Segmentation,fully convolutional networks for semantic segmentation,CVPR,2015,Best Paper Honorable Mention
+Picture: A Probabilistic Programming Language for Scene Perception,picture a probabilistic programming language for scene perception,CVPR,2015,Best Paper Honorable Mention
+Deep Neural Decision Forests,deep neural decision forests,ICCV,2015,Best/Outstanding Paper
+Holistically-Nested Edge Detection,holistically nested edge detection,ICCV,2015,Marr Prize Honorable Mention
+A Nearly-Linear Time Framework for Graph-Structured Sparsity,a nearly linear time framework for graph structured sparsity,ICML,2015,Best/Outstanding Paper
+Optimal and Adaptive Algorithms for Online Boosting,optimal and adaptive algorithms for online boosting,ICML,2015,Best/Outstanding Paper
+Competitive Distribution Estimation: Why is Good-Turing Good,competitive distribution estimation why is good turing good,NeurIPS,2015,Best/Outstanding Paper
+Fast Convergence of Regularized Learning in Games,fast convergence of regularized learning in games,NeurIPS,2015,Best/Outstanding Paper
+Bidirectional Search That Is Guaranteed to Meet in the Middle,bidirectional search that is guaranteed to meet in the middle,AAAI,2016,Best/Outstanding Paper
+Deep Residual Learning for Image Recognition,deep residual learning for image recognition,CVPR,2016,Best/Outstanding Paper
+Structural-RNN: Deep Learning on Spatio-Temporal Graphs,structural rnn deep learning on spatio temporal graphs,CVPR,2016,Best Student Paper
+Sublabel-Accurate Relaxation of Nonconvex Energies,sublabel accurate relaxation of nonconvex energies,CVPR,2016,Best Paper Honorable Mention
+Real-Time 3D Reconstruction and 6-DoF Tracking with an Event Camera,real time 3d reconstruction and 6 dof tracking with an event camera,ECCV,2016,Best Paper
+The Fast Bilateral Solver,the fast bilateral solver,ECCV,2016,Best Paper Honorable Mention
+Dueling Network Architectures for Deep Reinforcement Learning,dueling network architectures for deep reinforcement learning,ICML,2016,Best/Outstanding Paper
+Ensuring Rapid Mixing and Low Bias for Asynchronous Gibbs Sampling,ensuring rapid mixing and low bias for asynchronous gibbs sampling,ICML,2016,Best/Outstanding Paper
+Pixel Recurrent Neural Networks,pixel recurrent neural networks,ICML,2016,Best/Outstanding Paper
+Value Iteration Networks,value iteration networks,NeurIPS,2016,Best/Outstanding Paper
+Label-Free Supervision of Neural Networks with Physics and Domain Knowledge,label free supervision of neural networks with physics and domain knowledge,AAAI,2017,Best/Outstanding Paper
+Annotating Object Instances with a Polygon-RNN,annotating object instances with a polygon rnn,CVPR,2017,Best Paper Honorable Mention
+Computational Imaging on the Electric Grid,computational imaging on the electric grid,CVPR,2017,Best Student Paper
+Densely Connected Convolutional Networks,densely connected convolutional networks,CVPR,2017,Best/Outstanding Paper
+Learning from Simulated and Unsupervised Images through Adversarial Training,learning from simulated and unsupervised images through adversarial training,CVPR,2017,Best/Outstanding Paper
+"YOLO9000: Better, Faster, Stronger",yolo9000 better faster stronger,CVPR,2017,Best Paper Honorable Mention
+First-Person Activity Forecasting with Online Inverse Reinforcement Learning,first person activity forecasting with online inverse reinforcement learning,ICCV,2017,Marr Prize Honorable Mention
+Mask R-CNN,mask r cnn,ICCV,2017,Best/Outstanding Paper
+Making Neural Programming Architectures Generalize via Recursion,making neural programming architectures generalize via recursion,ICLR,2017,Best Paper
+Semi-supervised Knowledge Transfer for Deep Learning from Private Training Data,semi supervised knowledge transfer for deep learning from private training data,ICLR,2017,Best Paper
+Understanding deep learning requires rethinking generalization,understanding deep learning requires rethinking generalization,ICLR,2017,Best Paper
+Understanding Black-box Predictions via Influence Functions,understanding black box predictions via influence functions,ICML,2017,Best/Outstanding Paper
+A Linear-Time Kernel Goodness-of-Fit Test,a linear time kernel goodness of fit test,NeurIPS,2017,Best/Outstanding Paper
+Safe and Nested Subgame Solving for Imperfect-Information Games,safe and nested subgame solving for imperfect information games,NeurIPS,2017,Best/Outstanding Paper
+Variance-based Regularization with Convex Objectives,variance based regularization with convex objectives,NeurIPS,2017,Best/Outstanding Paper
+Memory-Augmented Monte Carlo Tree Search,memory augmented monte carlo tree search,AAAI,2018,Best/Outstanding Paper
+"CodeSLAM - Learning a Compact, Optimisable Representation for Dense Visual SLAM",codeslam learning a compact optimisable representation for dense visual slam,CVPR,2018,Best Paper Honorable Mention
+Deep Learning of Graph Matching,deep learning of graph matching,CVPR,2018,Best Paper Honorable Mention
+Efficient Optimization for Rank-Based Loss Functions,efficient optimization for rank based loss functions,CVPR,2018,Best Paper Honorable Mention
+SPLATNet: Sparse Lattice Networks for Point Cloud Processing,splatnet sparse lattice networks for point cloud processing,CVPR,2018,Best Paper Honorable Mention
+Taskonomy: Disentangling Task Transfer Learning,taskonomy disentangling task transfer learning,CVPR,2018,Best/Outstanding Paper
+"Total Capture: A 3D Deformation Model for Tracking Faces, Hands, and Bodies",total capture a 3d deformation model for tracking faces hands and bodies,CVPR,2018,Best Student Paper
+GANimation: Anatomically-Aware Facial Animation from a Single Image,ganimation anatomically aware facial animation from a single image,ECCV,2018,Best Paper Honorable Mention
+Group Normalization,group normalization,ECCV,2018,Best Paper Honorable Mention
+Implicit 3D Orientation Learning for 6D Object Detection from RGB Images,implicit 3d orientation learning for 6d object detection from rgb images,ECCV,2018,Best Paper
+Continuous Adaptation via Meta-Learning in Nonstationary and Competitive Environments,continuous adaptation via meta learning in nonstationary and competitive environments,ICLR,2018,Best Paper
+On the Convergence of Adam and Beyond,on the convergence of adam and beyond,ICLR,2018,Best Paper
+Spherical CNNs,spherical cnns,ICLR,2018,Best Paper
+Delayed Impact of Fair Machine Learning,delayed impact of fair machine learning,ICML,2018,Best/Outstanding Paper
+Obfuscated Gradients Give a False Sense of Security: Circumventing Defenses to Adversarial Examples,obfuscated gradients give a false sense of security circumventing defenses to adversarial examples,ICML,2018,Best/Outstanding Paper
+Nearly Tight Sample Complexity Bounds for Learning Mixtures of Gaussians via Sample Compression Schemes,nearly tight sample complexity bounds for learning mixtures of gaussians via sample compression schemes,NeurIPS,2018,Best/Outstanding Paper
+Neural Ordinary Differential Equations,neural ordinary differential equations,NeurIPS,2018,Best/Outstanding Paper
+Non-delusional Q-learning and Value-iteration,non delusional q learning and value iteration,NeurIPS,2018,Best/Outstanding Paper
+Optimal Algorithms for Non-Smooth Distributed Optimization in Networks,optimal algorithms for non smooth distributed optimization in networks,NeurIPS,2018,Best/Outstanding Paper
+How to Combine Tree-Search Methods in Reinforcement Learning,how to combine tree search methods in reinforcement learning,AAAI,2019,Best/Outstanding Paper
+A Style-Based Generator Architecture for Generative Adversarial Networks,a style based generator architecture for generative adversarial networks,CVPR,2019,Best Paper Honorable Mention
+A Theory of Fermat Paths for Non-Line-of-Sight Shape Reconstruction,a theory of fermat paths for non line of sight shape reconstruction,CVPR,2019,Best/Outstanding Paper
+Learning the Depths of Moving People by Watching Frozen People,learning the depths of moving people by watching frozen people,CVPR,2019,Best Paper Honorable Mention
+Reinforced Cross-Modal Matching and Self-Supervised Imitation Learning for Vision-Language Navigation,reinforced cross modal matching and self supervised imitation learning for vision language navigation,CVPR,2019,Best Student Paper
+Asynchronous Single-Photon 3D Imaging,asynchronous single photon 3d imaging,ICCV,2019,Marr Prize Honorable Mention
+SinGAN: Learning a Generative Model from a Single Natural Image,singan learning a generative model from a single natural image,ICCV,2019,Best/Outstanding Paper
+Specifying Object Attributes and Relations in Interactive Scene Generation,specifying object attributes and relations in interactive scene generation,ICCV,2019,Marr Prize Honorable Mention
+Ordered Neurons: Integrating Tree Structures into Recurrent Neural Networks,ordered neurons integrating tree structures into recurrent neural networks,ICLR,2019,Best Paper
+"The Lottery Ticket Hypothesis: Finding Sparse, Trainable Neural Networks",the lottery ticket hypothesis finding sparse trainable neural networks,ICLR,2019,Best Paper
+Challenging Common Assumptions in the Unsupervised Learning of Disentangled Representations,challenging common assumptions in the unsupervised learning of disentangled representations,ICML,2019,Best/Outstanding Paper
+Rates of Convergence for Sparse Variational Gaussian Process Regression,rates of convergence for sparse variational gaussian process regression,ICML,2019,Best/Outstanding Paper
+Distribution-Independent PAC Learning of Halfspaces with Massart Noise,distribution independent pac learning of halfspaces with massart noise,NeurIPS,2019,Best/Outstanding Paper
+Fast and Accurate Least-Mean-Squares Solvers,fast and accurate least mean squares solvers,NeurIPS,2019,Outstanding Paper Honorable Mention
+Nonparametric Density Estimation & Convergence Rates for GANs under Besov IPM Losses,nonparametric density estimation convergence rates for gans under besov ipm losses,NeurIPS,2019,Outstanding Paper Honorable Mention
+Putting An End to End-to-End: Gradient-Isolated Learning of Representations,putting an end to end to end gradient isolated learning of representations,NeurIPS,2019,Outstanding New Directions Honorable Mention
+Scene Representation Networks: Continuous 3D-Structure-Aware Neural Scene Representations,scene representation networks continuous 3d structure aware neural scene representations,NeurIPS,2019,Outstanding New Directions Honorable Mention
+Fair Division of Mixed Divisible and Indivisible Goods,fair division of mixed divisible and indivisible goods,AAAI,2020,Outstanding Student Paper
+BSP-Net: Generating Compact Meshes via Binary Space Partitioning,bsp net generating compact meshes via binary space partitioning,CVPR,2020,Best Student Paper
+DeepCap: Monocular Human Performance Capture Using Weak Supervision,deepcap monocular human performance capture using weak supervision,CVPR,2020,Best Student Paper Honorable Mention
+Unsupervised Learning of Probably Symmetric Deformable 3D Objects from Images in the Wild,unsupervised learning of probably symmetric deformable 3d objects from images in the wild,CVPR,2020,Best/Outstanding Paper
+RAFT: Recurrent All-Pairs Field Transforms for Optical Flow,raft recurrent all pairs field transforms for optical flow,ECCV,2020,Best Paper
+Towards Streaming Perception,towards streaming perception,ECCV,2020,Best Paper Honorable Mention
+On Learning Sets of Symmetric Elements,on learning sets of symmetric elements,ICML,2020,Best/Outstanding Paper
+Tuning-free Plug-and-Play Proximal Algorithm for Inverse Imaging Problems,tuning free plug and play proximal algorithm for inverse imaging problems,ICML,2020,Best/Outstanding Paper
+Improved guarantees and a multiple-descent curve for the Column Subset Selection Problem and the NystrÃ¶m method,improved guarantees and a multiple descent curve for column subset selection and the nystrom method,NeurIPS,2020,Best/Outstanding Paper
+Language Models are Few-Shot Learners,language models are few shot learners,NeurIPS,2020,Best/Outstanding Paper
+No-Regret Learning Dynamics for Extensive-Form Correlated Equilibrium,no regret learning dynamics for extensive form correlated equilibrium,NeurIPS,2020,Best/Outstanding Paper
+Exploration-Exploitation in Multi-Agent Learning: Catastrophe Theory Meets Game Theory,exploration exploitation in multi agent learning catastrophe theory meets game theory,AAAI,2021,Best/Outstanding Paper
+Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting,informer beyond efficient transformer for long sequence time series forecasting,AAAI,2021,Best/Outstanding Paper
+Exploring Simple Siamese Representation Learning,exploring simple siamese representation learning,CVPR,2021,Best Paper Honorable Mention
+GIRAFFE: Representing Scenes as Compositional Generative Neural Feature Fields,giraffe representing scenes as compositional generative neural feature fields,CVPR,2021,Best/Outstanding Paper
+Learning High Fidelity Depths of Dressed Humans by Watching Social Media Dance Videos,learning high fidelity depths of dressed humans by watching social media dance videos,CVPR,2021,Best Paper Honorable Mention
+Less Is More: ClipBERT for Video-and-Language Learning via Sparse Sampling,less is more clipbert for video and language learning via sparse sampling,CVPR,2021,Best Paper Honorable Mention
+Task Programming: Learning Data Efficient Behavior Representations,task programming learning data efficient behavior representations,CVPR,2021,Best Student Paper
+Common Objects in 3D: Large-Scale Learning and Evaluation of Real-Life 3D Category Reconstruction,common objects in 3d large scale learning and evaluation of real life 3d category reconstruction,ICCV,2021,Marr Prize Honorable Mention
+Mip-NeRF: A Multiscale Representation for Anti-Aliasing Neural Radiance Fields,mip nerf a multiscale representation for anti aliasing neural radiance fields,ICCV,2021,Marr Prize Honorable Mention
+OpenGAN: Open-Set Recognition via Open Data Generation,opengan open set recognition via open data generation,ICCV,2021,Marr Prize Honorable Mention
+Swin Transformer: Hierarchical Vision Transformer using Shifted Windows,swin transformer hierarchical vision transformer using shifted windows,ICCV,2021,Best/Outstanding Paper
+Viewing Graph Solvability via Cycle Consistency,viewing graph solvability via cycle consistency,ICCV,2021,Marr Prize Honorable Mention
+Beyond Fully-Connected Layers with Quaternions: Parameterization of Hypercomplex Multiplications with 1/n Parameters,beyond fully connected layers with quaternions parameterization of hypercomplex multiplications with 1 n parameters,ICLR,2021,Outstanding Paper
+Complex Query Answering with Neural Link Predictors,complex query answering with neural link predictors,ICLR,2021,Outstanding Paper
+EigenGame: PCA as a Nash Equilibrium,eigengame pca as a nash equilibrium,ICLR,2021,Outstanding Paper
+Learning Mesh-Based Simulation with Graph Networks,learning mesh based simulation with graph networks,ICLR,2021,Outstanding Paper
+Neural Synthesis of Binaural Speech from Mono Audio,neural synthesis of binaural speech from mono audio,ICLR,2021,Outstanding Paper
+Optimal Rates for Averaged Stochastic Gradient Descent under Neural Tangent Kernel Regime,optimal rates for averaged stochastic gradient descent under neural tangent kernel regime,ICLR,2021,Outstanding Paper
+Rethinking Architecture Selection in Differentiable NAS,rethinking architecture selection in differentiable nas,ICLR,2021,Outstanding Paper
+Score-Based Generative Modeling through Stochastic Differential Equations,score based generative modeling through stochastic differential equations,ICLR,2021,Outstanding Paper
+Unbiased Gradient Estimation in Unrolled Computation Graphs with Persistent Evolution Strategies,unbiased gradient estimation in unrolled computation graphs with persistent evolution strategies,ICML,2021,Best/Outstanding Paper
+A Universal Law of Robustness via Isoperimetry,a universal law of robustness via isoperimetry,NeurIPS,2021,Best/Outstanding Paper
+"Continuized Accelerations of Deterministic and Stochastic Gradient Descents, and of Gossip Algorithms",continuized accelerations of deterministic and stochastic gradient descents and of gossip algorithms,NeurIPS,2021,Best/Outstanding Paper
+Deep Reinforcement Learning at the Edge of the Statistical Precipice,deep reinforcement learning at the edge of the statistical precipice,NeurIPS,2021,Best/Outstanding Paper
+MAUVE: Measuring the Gap Between Neural Text and Human Text using Divergence Frontiers,mauve measuring the gap between neural text and human text using divergence frontiers,NeurIPS,2021,Best/Outstanding Paper
+Moser Flow: Divergence-based Generative Modeling on Manifolds,moser flow divergence based generative modeling on manifolds,NeurIPS,2021,Best/Outstanding Paper
+On the Expressivity of Markov Reward,on the expressivity of markov reward,NeurIPS,2021,Best/Outstanding Paper
+RobustBench: a standardized adversarial robustness benchmark,robustbench a standardized adversarial robustness benchmark,NeurIPS,2021,Datasets and Benchmarks Best Paper Honorable Mention
