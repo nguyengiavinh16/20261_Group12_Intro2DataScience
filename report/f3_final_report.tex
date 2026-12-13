@@ -1,0 +1,722 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage[vietnamese]{babel}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage[vietnamese]{babel}
+\fi
+
+\usepackage[a4paper,top=2.2cm,bottom=2.2cm,left=2.0cm,right=2.0cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+\setlength{\parskip}{0.35em}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs,array,tabularx,longtable,multirow,makecell}
+\usepackage{graphicx,float,caption}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+
+\definecolor{navyblue}{RGB}{20,54,93}
+\definecolor{tealgreen}{RGB}{15,118,110}
+\definecolor{slatebg}{RGB}{244,247,250}
+\definecolor{bordergray}{RGB}{203,213,225}
+\definecolor{warnbg}{RGB}{254,242,242}
+\definecolor{warnborder}{RGB}{185,28,28}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray} Nhóm 12 -- F3 Foundational Paper Ranking}
+\fancyhead[R]{\small\color{gray} Bản chạy chính thức (\texttt{obs\_year = 2025})}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage[unicode,colorlinks=true,linkcolor=navyblue,citecolor=tealgreen,urlcolor=navyblue,bookmarksnumbered=true]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{0.8cm}
+  {\large\bfseries\color{navyblue} BÁO CÁO KỸ THUẬT VÀ TỔNG HỢP SỐ LIỆU CHÍNH THỨC\par}
+  \vspace{0.2cm}
+  {\normalsize MÔ-ĐUN F3: XẾP HẠNG CÔNG TRÌNH NỀN TẢNG \& ĐÁNH GIÁ CHUẨN VÀNG 3 TẦNG\par}
+  \vspace{0.5cm}
+  \rule{\textwidth}{1.4pt}\\[0.5cm]
+  {\LARGE\bfseries\color{navyblue}
+    BÁO CÁO THỰC NGHIỆM F3 TRÊN LÁT CẮT \texttt{obs\_year = 2025}\par}
+  \vspace{0.3cm}
+  {\large\itshape Dữ liệu corpus 2010--2025, Phân cụm $k=20$, Bằng chứng cạnh, Thiên kiến tuổi, Xếp hạng, Gold 3 tầng và Độ nhạy\par}
+  \vspace{0.5cm}
+  \rule{\textwidth}{1.4pt}\\[1.0cm]
+
+  \begin{minipage}{0.92\textwidth}
+    \centering
+    \renewcommand{\arraystretch}{1.28}
+    \begin{tabular}{@{}ll@{}}
+      \textbf{Gói bàn giao chuẩn:} & \texttt{artifacts/f3\_final\_2026-12-13/} \\
+      \textbf{Mốc quan sát chính thức:} & \texttt{obs\_year = 2025} (các mốc phụ: $2021, 2023$) \\
+      \textbf{Quy mô lát cắt 2025:} & 111{,}844 bài \textit{in-corpus} $\mid$ 2{,}080{,}207 cạnh $G_{\text{flow}}$ \\
+      \textbf{Số bài đủ điều kiện:} & 43{,}408 (\textit{global/cohort}) $\mid$ 21{,}941 (\textit{5-year window}) \\
+      \textbf{Ngày cập nhật:} & 13/12/2026 \\
+    \end{tabular}
+  \end{minipage}
+
+  \vfill
+
+  \fcolorbox{warnborder}{warnbg}{%
+    \begin{minipage}{0.92\textwidth}
+      \vspace{0.25cm}
+      \small
+      \textbf{Cảnh báo phiên bản số liệu:} Toàn bộ bảng số và biểu đồ trong báo cáo này được trích trực tiếp từ bản chạy chính thức \texttt{obs\_year = 2025} (\texttt{k = 20}, \texttt{longevity} chỉ tính trích dẫn sau năm xuất bản \texttt{yr[citing] > yr[cited]}, KMeans fit trên bài \textit{in-corpus} có \texttt{abstract >= 50} ký tự). Tuyệt đối \textbf{không} sử dụng số liệu từ các bản chạy nháp trước đó tại \texttt{obs\_year = 2026} (năm 2026 thiếu dữ liệu cuối năm như NeurIPS 2026 và tính gộp trích dẫn cùng năm vào \texttt{longevity}).
+      \vspace{0.25cm}
+    \end{minipage}%
+  }
+
+  \vspace{0.8cm}
+\end{titlepage}
+
+\tableofcontents
+\listoftables
+\listoffigures
+\newpage
+
+\section{Phạm vi Nghiên cứu, Tham số Chính thức và Đặc điểm Môi trường}
+\label{sec:scope}
+
+Mô-đun \textbf{F3} (\texttt{src/f3\_foundational.py}) định lượng các \textit{ứng viên công trình nền tảng} (\textit{candidate foundational papers}) trong tập corpus chính thức tại lát cắt thời gian \texttt{obs\_year = 2025}, không dự đoán tương lai và tuyệt đối không sử dụng thông tin sau mốc quan sát.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Phạm vi corpus thực tế:} Dữ liệu hợp nhất từ F0 (\texttt{data/processed/nodes.parquet}) gồm \textbf{130{,}680} bài báo sạch thuộc 8 hội nghị/tạp chí AI/ML/CV hàng đầu (2010--2026), tất cả đều mang cờ \texttt{in\_corpus = True} (\texttt{outside = 0} do \texttt{include\_external\_nodes = false} trong \texttt{configs/config.yaml}). Khi cắt tại \texttt{obs\_year = 2025}, các bài năm 2026 (18{,}836 bài) bị loại hoàn toàn, còn \textbf{111{,}844} bài.
+  \item \textbf{Biểu diễn ngữ nghĩa (Embedding):} Tái sử dụng ma trận 128 chiều chuẩn hóa $L_2$ từ \texttt{data/processed/embeddings\_specter128.npy} được sinh ở F0 bằng nhánh dự phòng \texttt{tfidf\_svd} (do máy trạm thiếu \texttt{torch} CUDA / \texttt{sentence\_transformers}).
+  \item \textbf{Ba điểm đánh giá bổ sung:} $S_{\text{seminal}}$ (tích lũy toàn cục), $S_{\text{seminal\_cohort}}$ (chuẩn hóa phân vị trong cohort $\text{năm} \times \text{cụm}$ để khử thiên kiến tuổi), và $S_{\text{window}}$ (thuần 5 chỉ số trong cửa sổ $W = 5$ năm đầu đời sau năm xuất bản).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Bảng tham số chính thức của mô-đun F3 trong \texttt{config\_used.yaml}.}
+  \label{tab:f3_params}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llY@{}}
+    \toprule
+    \textbf{Nhóm} & \textbf{Tham số} & \textbf{Giá trị chính thức} \\
+    \midrule
+    Thời gian & \texttt{obs\_year} (\texttt{f3\_eval\_years}) & \texttt{2025} (các mốc phụ: \texttt{[2021, 2023, 2025]}) \\
+    Phân cụm & \texttt{n\_clusters}, \texttt{min\_cluster\_size}, \texttt{cluster\_min\_abstract\_len} & $k = 20$, gộp cụm $< \max(10, 0.3\% N)$, chỉ fit trên bài \texttt{in\_corpus} có \texttt{abstract >= 50} ký tự \\
+    Đủ điều kiện & \texttt{min\_age}, \texttt{min\_citers}, \texttt{min\_cohort} & $\text{age} \ge 2$ năm, $\text{in\_degree} \ge 5$, cỡ cohort $\ge 30$ \\
+    Cửa sổ & \texttt{window\_years} ($W$) & $5$ năm ($y_{\text{citing}} \in [y_v+1, y_v+5]$, yêu cầu $y_v + 5 \le 2025$ tức $y_v \le 2020$) \\
+    Trọng số & \texttt{w\_auth}, \texttt{authority\_weights}, \texttt{foundation\_weights} & $w_{\text{auth}} = 0.50$; Authority $[0.20, 0.35, 0.35, 0.10]$; Foundation $[0.30, 0.30, 0.20, 0.20]$ \\
+    Khử Survey & \texttt{survey\_prob\_thresh}, \texttt{survey\_min\_out\_deg}, \texttt{survey\_penalty} & $P_{\text{survey}} \ge 0.50$ hoặc regex tiêu đề kèm $d_{\text{out}} \ge 15$; hệ số phạt $0.50$ (chỉ áp lên cột downstream) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Dữ liệu, Phễu Lọc Cạnh và Tập Đủ Điều kiện (Mục 5.3.1)}
+\label{sec:data_funnel}
+
+Bảng~\ref{tab:dataset_stats} tổng hợp toàn bộ quy mô dữ liệu corpus, độ phủ văn bản/tham khảo và số lượng bài báo theo từng trạng thái đủ điều kiện tại \texttt{obs\_year = 2025}. Bảng~\ref{tab:edge_funnel} trình bày chi tiết phễu lọc đỉnh và cạnh qua từng bước từ dữ liệu gốc (5{,}510{,}628 liên kết thô trong kiểm kê F0) đến đồ thị cắt lát 2025.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Thống kê dữ liệu corpus và tập đủ điều kiện tại \texttt{obs\_year = 2025} (tính riêng cho \textit{in-corpus}).}
+  \label{tab:dataset_stats}
+  \small
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    \textbf{Hạng mục} & \textbf{Số lượng} \\
+    \midrule
+    Snapshot obs\_year & 2{,}025 \\
+    Total F0 clean nodes (2010-2026) & 130{,}680 \\
+    Total nodes in snapshot (<= 2025) & 111{,}844 \\
+    In-corpus papers (snapshot) & 111{,}844 \\
+    Outside-corpus papers (snapshot) & 0 \\
+    Corpus with abstract >= 20 chars & 110{,}452 \\
+    Corpus with abstract >= 50 chars & 110{,}390 \\
+    Corpus with valid year & 111{,}844 \\
+    Corpus with references & 100{,}147 \\
+    G\_cite edges (all F0) & 2{,}471{,}687 \\
+    Reverse-time edges dropped (F0) & 7{,}726 \\
+    Same-year cycle edges removed (F0) & 10{,}320 \\
+    G\_cite edges (year <= obs\_year) & 2{,}096{,}024 \\
+    G\_flow DAG edges (year <= obs\_year) & 2{,}080{,}207 \\
+    Eligible (global \& cohort) & 43{,}408 \\
+    Eligible (5-year window) & 21{,}941 \\
+    Too recent (age < 2) & 39{,}827 \\
+    Low evidence (in\_degree < 5) & 28{,}609 \\
+    Max longevity (strictly after pub year) & 15 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phễu lọc đỉnh và cạnh trích dẫn từ đầu vào thô F0 tới lát cắt \texttt{obs\_year = 2025}.}
+  \label{tab:edge_funnel}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lrrY@{}}
+    \toprule
+    \textbf{Bước lọc} & \textbf{Số lượng} & \textbf{Loại / Biến động} & \textbf{Ghi chú kỹ thuật} \\
+    \midrule
+    Raw papers (\texttt{papers\_final.jsonl}) & 130{,}694 & --- & Toàn bộ là bài \textit{in-corpus} \\
+    LSH deduplication (F0) & 130{,}680 & $-14$ & Khử trùng lặp MinHash LSH + Cosine \\
+    Raw references (\texttt{references\_final.jsonl}) & 5{,}510{,}628 & --- & Liên kết trích dẫn thô trong corpus \\
+    Outside-corpus references bị bỏ (F0) & 2{,}471{,}854 & $-3{,}038{,}774$ & Do \texttt{include\_external\_nodes = false} \\
+    Nodes (clean F0 corpus, 2010-2026) & 130{,}680 & --- & All in\_corpus=True (no external nodes) \\
+    Nodes excluded (year > 2025) & 18{,}836 & $-18{,}836$ & Incomplete year 2026 excluded \\
+    Snapshot nodes (year <= 2025) & 111{,}844 & --- & Official snapshot \\
+    G\_cite clean F0 edges (all years) & 2{,}471{,}687 & --- & Post-LSH dedup internal corpus edges \\
+    Reverse-time edges dropped (src\_year < dst\_year) & 7{,}726 & $-7{,}726$ & Removed when building G\_flow DAG \\
+    Same-year cycle edges removed (Tarjan SCC) & 10{,}320 & $-10{,}320$ & Removed to ensure strict DAG \\
+    G\_flow DAG edges (all years) & 2{,}453{,}641 & --- & Clean all-year DAG \\
+    G\_cite edges excluded (year > 2025) & 375{,}663 & $-375{,}663$ & Temporal cutoff \\
+    G\_flow edges excluded (year > 2025) & 373{,}434 & $-373{,}434$ & Temporal cutoff \\
+    Snapshot G\_cite edges (year <= 2025) & 2{,}096{,}024 & --- & Matches cite\_2025\_mask \\
+    Snapshot G\_flow edges (year <= 2025) & 2{,}080{,}207 & --- & Matches flow\_2025\_mask \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{../artifacts/f3_final_2026-12-13/figures/fig1_indegree_loglog.png}
+  \caption{Phân phối bậc vào (log-log CCDF) của các bài báo có $\ge 1$ trích dẫn nội bộ tại \texttt{obs\_year = 2025} (nguồn: \texttt{f3\_scores.csv}).}
+  \label{fig:indegree_loglog}
+\end{figure}
+
+\section{Phân cụm Chủ đề, Độ ổn định và Đặt tên Cụm (Mục 5.3.2)}
+\label{sec:clusters}
+
+Thuật toán KMeans ($k = 20$, \texttt{seed = 42}) được fit \textbf{chỉ trên 110{,}390 bài \textit{in-corpus} có độ dài \texttt{abstract >= 50} ký tự}, sau đó gán toàn bộ 111{,}844 bài trong lát cắt 2025 vào tâm gần nhất. Không có cụm nào dưới ngưỡng $\max(10, 0.3\% N) = 335$ nên số cụm cuối giữ nguyên \textbf{$k_{\text{final}} = 20$}.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Chất lượng hình học cụm:} \texttt{silhouette\_cosine} $= 0.0810$, chỉ số \texttt{davies\_bouldin} $= 3.902$. Giá trị silhouette thấp phản ánh sự giao thoa liên tục giữa các tiểu lĩnh vực AI/ML trong không gian embedding.
+  \item \textbf{Độ ổn định đa seed (5 seed: 42, 0, 1, 2, 3):} Chỉ số Adjusted Rand Index (ARI) giữa 10 cặp seed đạt trung bình \textbf{0.4336} $\pm$ 0.0533 (min 0.3529, max 0.4950).
+  \item \textbf{Độ chính xác tên cụm (kiểm định thủ công):} Đã xuất sẵn phiếu kiểm định gồm 400 bài ngẫu nhiên (20 bài/cụm) trong \texttt{cluster\_name\_validation\_sample.csv} kèm tên đề xuất dạng \textit{``Lĩnh vực: chủ đề con''} ($\le 5$ từ); \textbf{đang chờ thành viên nhóm chấm độc lập} để điền tỷ lệ chính xác trung bình.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tổng hợp 20 cụm chủ đề tại \texttt{obs\_year = 2025} (\texttt{silhouette = 0.0810}, \texttt{ARI = 0.4336}).}
+  \label{tab:clusters_summary}
+  \scriptsize
+  \begin{tabularx}{\textwidth}{@{}rL{3.9cm}rrrL{4.8cm}r@{}}
+    \toprule
+    \textbf{ID} & \textbf{Tên cụm đề xuất} & \textbf{Size} & \textbf{\texttt{n\_corpus}} & \textbf{\texttt{n\_elig}} & \textbf{Từ khóa c-TF-IDF tiêu biểu} & \textbf{Năm TV} \\
+    \midrule
+    0 & Deep Learning: Architecture \& Compression & 7{,}377 & 7{,}377 & 3{,}746 & convolutional, layers, architecture, accuracy, pruning, weights & 2021 \\
+    1 & Graph Learning: Graph Neural Networks & 4{,}413 & 4{,}413 & 1{,}590 & graph, gnns, node, structure, knowledge, prediction & 2022 \\
+    2 & Vision: 3D Reconstruction \& Geometry & 9{,}030 & 9{,}030 & 4{,}216 & pose, reconstruction, scene, point, shape, object & 2023 \\
+    3 & Trustworthy ML: Adversarial Robustness & 2{,}919 & 2{,}919 & 1{,}183 & adversarial, attacks, robustness, backdoor, perturbations, examples & 2023 \\
+    4 & Vision: Detection \& Semantic Segmentation & 7{,}685 & 7{,}685 & 3{,}456 & detection, object, attention, segmentation, transformer, vision & 2023 \\
+    5 & RL: Policy \& Offline Control & 4{,}997 & 4{,}997 & 2{,}106 & policy, reinforcement, reward, offline, policies, exploration & 2022 \\
+    6 & Transfer Learning: Domain Adaptation & 2{,}770 & 2{,}770 & 1{,}322 & domain, adaptation, target, source, transfer, generalization & 2022 \\
+    7 & ML: Federated \& Trustworthy & 6{,}936 & 6{,}936 & 2{,}202 & federated, machine, privacy, fairness, prediction, classification & 2023 \\
+    8 & Vision: Video \& Action Understanding & 5{,}546 & 5{,}546 & 2{,}763 & video, temporal, motion, frames, action, object & 2022 \\
+    9 & Optimization: Stochastic \& Convex Methods & 3{,}920 & 3{,}920 & 1{,}790 & gradient, convergence, optimization, stochastic, descent, convex & 2021 \\
+    10 & Multimodal: Vision-Language \& Generation & 4{,}689 & 4{,}689 & 1{,}395 & text, generation, image, visual, language, semantic & 2024 \\
+    11 & Probabilistic ML: Bayesian \& Causal & 4{,}895 & 4{,}895 & 1{,}800 & inference, causal, bayesian, variational, variables, posterior & 2020 \\
+    12 & Representation: Self \& Semi-Supervised & 4{,}723 & 4{,}723 & 2{,}212 & labels, semi-supervised, unlabeled, self-supervised, classification, segmentation & 2022 \\
+    13 & RL: Multi-Agent \& Embodied AI & 3{,}783 & 3{,}783 & 1{,}136 & agents, multi-agent, games, reinforcement, environment, planning & 2022 \\
+    14 & Theory: Bandits \& Bounds & 9{,}772 & 9{,}772 & 3{,}326 & regret, optimal, bounds, linear, matrix, problems & 2020 \\
+    15 & Generative: Diffusion \& Score Models & 3{,}701 & 3{,}701 & 607 & diffusion, generation, image, generative, sampling, denoising & 2024 \\
+    16 & NLP: Large Language Models & 6{,}684 & 6{,}684 & 584 & llms, language, reasoning, knowledge, capabilities, fine-tuning & 2025 \\
+    17 & Generalization: Few-Shot \& Zero-Shot & 4{,}106 & 4{,}106 & 1{,}785 & classes, zero-shot, few-shot, knowledge, visual, recognition & 2023 \\
+    18 & Sequential: Dynamics \& Time Series & 6{,}283 & 6{,}283 & 1{,}844 & dynamics, latent, series, space, prediction, modeling & 2022 \\
+    19 & Vision: Image Restoration \& Synthesis & 7{,}615 & 7{,}615 & 4{,}345 & image, face, state-of-the-art, visual, local, segmentation & 2020 \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.3em}
+  {\footnotesize \textit{Ghi chú:} Cột \textit{Độ chính xác tên cụm (20 bài ngẫu nhiên/cụm)} hiện để trạng thái \textbf{Chờ chấm thủ công} trên \texttt{cluster\_name\_validation\_sample.csv}.}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Top 10 cặp tâm cụm gần nhau nhất theo độ tương đồng Cosine.}
+  \label{tab:closest_centroids}
+  \small
+  \begin{tabular}{@{}rllr@{}}
+    \toprule
+    \textbf{Cụm A} & \textbf{Tên cụm A} & \textbf{Tên cụm B (Cụm B)} & \textbf{Cosine Sim} \\
+    \midrule
+    7 & ML: Federated \& Trustworthy & Sequential: Dynamics \& Time Series (C18) & 0.7913 \\
+    4 & Vision: Detection \& Semantic Segmentation & Vision: Image Restoration \& Synthesis (C19) & 0.7763 \\
+    4 & Vision: Detection \& Semantic Segmentation & Generalization: Few-Shot \& Zero-Shot (C17) & 0.7610 \\
+    0 & Deep Learning: Architecture \& Compression & Sequential: Dynamics \& Time Series (C18) & 0.7360 \\
+    11 & Probabilistic ML: Bayesian \& Causal & Sequential: Dynamics \& Time Series (C18) & 0.7342 \\
+    7 & ML: Federated \& Trustworthy & Theory: Bandits \& Bounds (C14) & 0.7308 \\
+    10 & Multimodal: Vision-Language \& Generation & NLP: Large Language Models (C16) & 0.7286 \\
+    12 & Representation: Self \& Semi-Supervised & Generalization: Few-Shot \& Zero-Shot (C17) & 0.7274 \\
+    10 & Multimodal: Vision-Language \& Generation & Vision: Image Restoration \& Synthesis (C19) & 0.7230 \\
+    4 & Vision: Detection \& Semantic Segmentation & Sequential: Dynamics \& Time Series (C18) & 0.7191 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\textwidth]{../artifacts/f3_final_2026-12-13/figures/fig5_cluster_sizes.png}
+  \caption{Quy mô 20 cụm chủ đề theo tổng số bài \textit{in-corpus} và số bài \textit{eligible} tại \texttt{obs\_year = 2025} (nguồn: \texttt{f3\_clusters.csv}).}
+  \label{fig:cluster_sizes}
+\end{figure}
+
+\section{Bằng chứng Cạnh Trích dẫn và Luật Strong Edge (Mục 5.3.3)}
+\label{sec:edge_evidence}
+
+Trên 2{,}080{,}207 cạnh của đồ thị dòng chảy tri thức $G_{\text{flow}}$ (\texttt{year <= 2025}), ba tín hiệu đối chiếu chéo $s_1$ (xếp hạng ngữ nghĩa trong ref list $\ge 0.75$), $s_2$ (Bibliographic Coupling Jaccard $\ge 0.05$) và $s_3$ (lặp lại cụm thuật ngữ $\ge 0.10$) có thống kê độ phủ, tỷ lệ dương tính và phân bố tầng như Bảng~\ref{tab:edge_evidence} và Bảng~\ref{tab:edge_spearman}.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Số cạnh \textit{strong}:} Theo luật đồng thuận $\ge 2/3$ tín hiệu dương tính (\texttt{silver\_label == 2}) có \textbf{563{,}326} cạnh (27.08\%); theo cờ \texttt{is\_strong\_edge} từ F1 có \textbf{563{,}489} cạnh (27.09\%).
+  \item \textbf{Trạng thái kiểm chứng thủ công:} \textit{Luật strong edge hiện chưa được kiểm chứng thủ công.} Nhóm đã trích xuất và đóng băng mẫu mù 210 cạnh (70 \texttt{strong} / 70 \texttt{mid} / 70 \texttt{weak}, hai đầu mút có \texttt{abstract > 200} ký tự và $\ge 2$ tín hiệu khả dụng) tại \texttt{audit/edge\_audit\_sample.csv} kèm công cụ chấm \texttt{eval\_f3\_edge\_audit.py} cho bước tiếp theo.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Độ phủ, tỷ lệ dương tính của $s_1, s_2, s_3$, phân bố số tín hiệu dương và các tầng cạnh trên $G_{\text{flow}}$ (2025).}
+  \label{tab:edge_evidence}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    \textbf{Chỉ mục} & \textbf{Số cạnh dương / thuộc tầng} & \textbf{Số cạnh khả dụng} & \textbf{Độ phủ (\%)} & \textbf{Tỷ lệ / Khả dụng (\%)} \\
+    \midrule
+    signal\_s1 & 557{,}067 & 2{,}080{,}207 & 100.00\% & 26.78\% \\
+    signal\_s2 & 1{,}027{,}958 & 1{,}981{,}730 & 95.27\% & 51.87\% \\
+    signal\_s3 & 429{,}694 & 2{,}080{,}207 & 100.00\% & 20.66\% \\
+    n\_positive\_signals\_0 & 813{,}544 & 2{,}080{,}207 & 100.00\% & 39.11\% \\
+    n\_positive\_signals\_1 & 703{,}337 & 2{,}080{,}207 & 100.00\% & 33.81\% \\
+    n\_positive\_signals\_2 & 378{,}596 & 2{,}080{,}207 & 100.00\% & 18.20\% \\
+    n\_positive\_signals\_3 & 184{,}730 & 2{,}080{,}207 & 100.00\% & 8.88\% \\
+    tier\_strong\_silver2 & 563{,}326 & 2{,}080{,}207 & 100.00\% & 27.08\% \\
+    tier\_mid\_silver1 & 703{,}337 & 2{,}080{,}207 & 100.00\% & 33.81\% \\
+    tier\_weak\_silver0 & 813{,}544 & 2{,}080{,}207 & 100.00\% & 39.11\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Ma trận tương quan Spearman giữa các tín hiệu nhị phân ($s_1, s_2, s_3$) và giá trị liên tục trên $G_{\text{flow}}$ (2025).}
+  \label{tab:edge_spearman}
+  \small
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    \textbf{Biến} & \texttt{s1} & \texttt{s2} & \texttt{s3} & \texttt{E2\_s1\_pct} & \texttt{E10\_bib} & \texttt{E6\_term} \\
+    \midrule
+    \texttt{s1} & 1.000 & 0.252 & 0.345 & 0.767 & 0.296 & 0.405 \\
+    \texttt{s2} & 0.252 & 1.000 & 0.221 & 0.374 & 0.869 & 0.298 \\
+    \texttt{s3} & 0.345 & 0.221 & 1.000 & 0.396 & 0.266 & 0.724 \\
+    \texttt{E2\_s1\_pct} & 0.767 & 0.374 & 0.396 & 1.000 & 0.428 & 0.546 \\
+    \texttt{E10\_bib} & 0.296 & 0.869 & 0.266 & 0.428 & 1.000 & 0.348 \\
+    \texttt{E6\_term} & 0.405 & 0.298 & 0.724 & 0.546 & 0.348 & 1.000 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth]{../artifacts/f3_final_2026-12-13/figures/fig6_edge_signals_dist.png}
+  \caption{Độ phủ và tỷ lệ dương tính của từng tín hiệu $s_1, s_2, s_3$ (trái) cùng phân bố số lượng tín hiệu dương trên mỗi cạnh $G_{\text{flow}}$ (phải).}
+  \label{fig:edge_signals}
+\end{figure}
+
+\section{Phân bố Chỉ số, Ma trận Spearman và Thiên kiến Tuổi (Mục 5.3.4)}
+\label{sec:metrics_bias}
+
+Bảng~\ref{tab:metrics_summary} báo cáo phân bố (\texttt{mean}, \texttt{median}, \texttt{p90}, \texttt{p99}, \texttt{max}) cùng hệ số tương quan tuổi $\rho(\text{year})$ trên tập \textit{eligible} (bao gồm đầy đủ \texttt{breadth}, \texttt{breadth\_venue}, \texttt{breadth\_entropy}). Tương quan giữa điểm Uy tín và điểm Nền tảng là $\text{Spearman}(A_{\text{score\_strict}}, F_{\text{score\_strict}}) = \mathbf{0.7269}$. Ma trận Spearman đầy đủ 13$\times$13 được trình bày ở Bảng~\ref{tab:spearman_13x13} và minh họa tại Hình~\ref{fig:age_bias}--\ref{fig:spearman_heatmap}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Thống kê phân bố và thiên kiến tuổi $\rho(\text{year})$ của từng chỉ số thành phần và điểm F3 (\texttt{obs\_year = 2025}).}
+  \label{tab:metrics_summary}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    \textbf{Chỉ số / Điểm} & \textbf{n} & \textbf{Mean} & \textbf{Median} & \textbf{P90} & \textbf{P99} & \textbf{Max} & $\boldsymbol{\rho(\text{year})}$ \\
+    \midrule
+    \texttt{in\_degree} & 43{,}408 & 43.6302 & 16.0000 & 78.0000 & 438.0000 & 20009.0000 & -0.1594 \\
+    \texttt{pagerank} & 43{,}408 & 0.0000 & 0.0000 & 0.0000 & 0.0002 & 0.0076 & -0.6061 \\
+    \texttt{hits\_authority} & 43{,}408 & 0.0007 & 0.0002 & 0.0012 & 0.0083 & 0.5308 & +0.0676 \\
+    \texttt{k\_core} & 43{,}408 & 25.4582 & 27.0000 & 39.0000 & 40.0000 & 40.0000 & +0.3161 \\
+    \texttt{breadth} & 43{,}408 & 0.5767 & 0.5798 & 0.6538 & 0.7062 & 0.9148 & -0.1742 \\
+    \texttt{breadth\_venue} & 43{,}408 & 4.8349 & 5.0000 & 7.0000 & 8.0000 & 8.0000 & -0.0464 \\
+    \texttt{longevity} & 43{,}408 & 4.5962 & 4.0000 & 8.0000 & 12.0000 & 15.0000 & -0.8477 \\
+    \texttt{desc\_3hop} & 43{,}408 & 227.8306 & 36.0000 & 572.0000 & 3018.9300 & 16615.0000 & -0.1683 \\
+    \texttt{credit\_evidence} & 43{,}408 & 3.6852 & 1.2274 & 7.2398 & 40.2601 & 965.3157 & -0.5034 \\
+    \texttt{A\_score\_strict} & 43{,}408 & 0.5000 & 0.4715 & 0.8522 & 0.9773 & 0.9968 & -0.2296 \\
+    \texttt{F\_score\_strict} & 43{,}408 & 0.5000 & 0.4838 & 0.7678 & 0.9416 & 0.9978 & -0.6682 \\
+    \texttt{S\_seminal\_strict} & 43{,}408 & 0.5000 & 0.4802 & 0.7867 & 0.9454 & 0.9972 & -0.4501 \\
+    \texttt{S\_seminal\_cohort\_strict} & 43{,}408 & 0.5032 & 0.4925 & 0.7880 & 0.9294 & 0.9937 & -0.0018 \\
+    \texttt{S\_window\_strict} & 21{,}941 & 0.5000 & 0.5009 & 0.7779 & 0.9116 & 0.9459 & +0.1485 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.25em}
+  {\footnotesize \textit{Bổ sung chỉ số phụ:} $\rho(\text{year})$ của \texttt{breadth\_entropy} $= -0.0913$; \texttt{max\_longevity} $= 15$ năm (2010 $\rightarrow$ 2025, loại trừ cùng năm).}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Ma trận tương quan Spearman giữa 13 chỉ số và điểm F3 trên tập bài đủ điều kiện (\texttt{obs\_year = 2025}).}
+  \label{tab:spearman_13x13}
+  \tiny
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}l*{13}{r}@{}}
+    \toprule
+    \textbf{Biến} & \textbf{inDeg} & \textbf{PR} & \textbf{HITS} & \textbf{kCore} & \textbf{Brd} & \textbf{Long} & \textbf{D3h} & \textbf{Cred} & \textbf{A} & \textbf{F} & \textbf{S_sem} & \textbf{S_coh} & \textbf{S_win} \\
+    \midrule
+    \textbf{inDeg} & 1.00 & 0.73 & 0.80 & 0.55 & 0.02 & 0.47 & 0.73 & 0.78 & 0.96 & 0.67 & 0.90 & 0.87 & 0.88 \\
+    \textbf{PR} & 0.73 & 1.00 & 0.38 & 0.04 & 0.11 & 0.70 & 0.52 & 0.96 & 0.76 & 0.81 & 0.84 & 0.66 & 0.51 \\
+    \textbf{HITS} & 0.80 & 0.38 & 1.00 & 0.80 & 0.14 & 0.21 & 0.69 & 0.44 & 0.87 & 0.48 & 0.75 & 0.70 & 0.85 \\
+    \textbf{kCore} & 0.55 & 0.04 & 0.80 & 1.00 & 0.04 & -0.08 & 0.57 & 0.11 & 0.60 & 0.17 & 0.44 & 0.49 & 0.76 \\
+    \textbf{Brd} & 0.02 & 0.11 & 0.14 & 0.04 & 1.00 & 0.13 & -0.10 & 0.02 & 0.10 & 0.46 & 0.27 & 0.16 & 0.14 \\
+    \textbf{Long} & 0.47 & 0.70 & 0.21 & -0.08 & 0.13 & 1.00 & 0.37 & 0.64 & 0.49 & 0.82 & 0.68 & 0.32 & 0.40 \\
+    \textbf{D3h} & 0.73 & 0.52 & 0.69 & 0.57 & -0.10 & 0.37 & 1.00 & 0.60 & 0.75 & 0.59 & 0.73 & 0.61 & 0.81 \\
+    \textbf{Cred} & 0.78 & 0.96 & 0.44 & 0.11 & 0.02 & 0.64 & 0.60 & 1.00 & 0.79 & 0.78 & 0.85 & 0.71 & 0.61 \\
+    \textbf{A} & 0.96 & 0.76 & 0.87 & 0.60 & 0.10 & 0.49 & 0.75 & 0.79 & 1.00 & 0.73 & 0.95 & 0.85 & 0.88 \\
+    \textbf{F} & 0.67 & 0.81 & 0.48 & 0.17 & 0.46 & 0.82 & 0.59 & 0.78 & 0.73 & 1.00 & 0.91 & 0.60 & 0.70 \\
+    \textbf{S_sem} & 0.90 & 0.84 & 0.75 & 0.44 & 0.27 & 0.68 & 0.73 & 0.85 & 0.95 & 0.91 & 1.00 & 0.79 & 0.86 \\
+    \textbf{S_coh} & 0.87 & 0.66 & 0.70 & 0.49 & 0.16 & 0.32 & 0.61 & 0.71 & 0.85 & 0.60 & 0.79 & 1.00 & 0.79 \\
+    \textbf{S_win} & 0.88 & 0.51 & 0.85 & 0.76 & 0.14 & 0.40 & 0.81 & 0.61 & 0.88 & 0.70 & 0.86 & 0.79 & 1.00 \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{../artifacts/f3_final_2026-12-13/figures/fig2_age_bias_rho.png}
+  \caption{Hệ số tương quan Spearman $\rho(\text{year})$ trên tập \textit{eligible} cho từng chỉ số thành phần (bao gồm \texttt{breadth}) và ba điểm F3 (nguồn: \texttt{f3\_eval\_report.json}).}
+  \label{fig:age_bias}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.84\textwidth]{../artifacts/f3_final_2026-12-13/figures/fig4_metric_spearman_heatmap.png}
+  \caption{Heatmap tương quan Spearman giữa các chỉ số Authority, Foundation và điểm F3 trên tập \textit{eligible} (nguồn: \texttt{f3\_eval\_report.json}).}
+  \label{fig:spearman_heatmap}
+\end{figure}
+
+\section{Kết quả Xếp hạng, Phân bố Cohort và Quadrant (Mục 5.3.5)}
+\label{sec:rankings}
+
+Bảng~\ref{tab:cohort_quadrant} trình bày phân bố bài báo theo mức cohort (tỷ lệ mức \texttt{year\_x\_cluster} đạt \textbf{98.17\%} trên tổng số bài \textit{eligible}, vượt xa ngưỡng 95\%) và phân bố góc phần tư \texttt{quadrant} theo ngưỡng điểm tuyệt đối $\ge 0.90$ trên $(S_{\text{seminal\_strict}}, S_{\text{seminal\_cohort\_strict}})$.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Quy tắc xếp hạng:} Chỉ dùng Top-10 toàn cục cho $S_{\text{seminal\_strict}}$ và $S_{\text{window\_strict}}$ (Bảng~\ref{tab:top10_scores}). Không lập Top-10 toàn cục cho $S_{\text{seminal\_cohort\_strict}}$ vì phân vị cohort chỉ mang ý nghĩa tương đối trong từng nhóm $\text{năm} \times \text{cụm}$; thay vào đó, Bảng~\ref{tab:top3_clusters} liệt kê Top-3 bài tiêu biểu trong từng cụm theo $S_{\text{seminal\_cohort\_strict}}$.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Số lượng bài báo theo mức chuẩn hóa \texttt{cohort\_level} và phân vùng \texttt{quadrant} (ngưỡng điểm $\ge 0.90$).}
+  \label{tab:cohort_quadrant}
+  \small
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    \textbf{Nhóm} & \textbf{Nhãn phân loại} & \textbf{Số bài báo} \\
+    \midrule
+    \texttt{cohort\_level} & \texttt{not\_ranked} & 68{,}436 \\
+    \texttt{cohort\_level} & \texttt{year\_x\_cluster} & 42{,}614 \\
+    \texttt{cohort\_level} & \texttt{year\_only} & 794 \\
+    \texttt{quadrant\_0.90} & \texttt{nan} & 68{,}436 \\
+    \texttt{quadrant\_0.90} & \texttt{regular} & 41{,}975 \\
+    \texttt{quadrant\_0.90} & \texttt{foundational\_both} & 625 \\
+    \texttt{quadrant\_0.90} & \texttt{classic\_by\_age} & 528 \\
+    \texttt{quadrant\_0.90} & \texttt{cohort\_star} & 280 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Top 10 bài báo dẫn đầu theo $S_{\text{seminal\_strict}}$ và $S_{\text{window\_strict}}$ tại \texttt{obs\_year = 2025}.}
+  \label{tab:top10_scores}
+  \scriptsize
+  \begin{tabularx}{\textwidth}{@{}lrrrYr@{}}
+    \toprule
+    \textbf{Thước đo} & \textbf{Hạng} & \textbf{Năm} & \textbf{Venue} & \textbf{Tiêu đề bài báo} & \textbf{Điểm (InDeg)} \\
+    \midrule
+    \texttt{S\_sem} & 1 & 2012 & NeurIPS & ImageNet classification with deep convolutional neural networks & 0.9972 (6{,}421) \\
+    \texttt{S\_sem} & 2 & 2014 & ECCV & Microsoft COCO: Common Objects in Context & 0.9948 (7{,}597) \\
+    \texttt{S\_sem} & 3 & 2014 & NeurIPS & Generative Adversarial Nets & 0.9946 (4{,}517) \\
+    \texttt{S\_sem} & 4 & 2014 & JMLR & Dropout: a simple way to prevent neural networks from overfitting & 0.9945 (2{,}048) \\
+    \texttt{S\_sem} & 5 & 2014 & ICLR & Auto-Encoding Variational Bayes & 0.9943 (5{,}361) \\
+    \texttt{S\_sem} & 6 & 2014 & CVPR & Rich Feature Hierarchies for Accurate Object Detection and Semantic Segme... & 0.9940 (1{,}702) \\
+    \texttt{S\_sem} & 7 & 2014 & ECCV & Visualizing and Understanding Convolutional Networks & 0.9934 (1{,}175) \\
+    \texttt{S\_sem} & 8 & 2014 & NeurIPS & Sequence to Sequence Learning with Neural Networks & 0.9932 (1{,}253) \\
+    \texttt{S\_sem} & 9 & 2015 & ICLR & Very Deep Convolutional Networks for Large-Scale Image Recognition & 0.9929 (7{,}327) \\
+    \texttt{S\_sem} & 10 & 2015 & ICML & Batch Normalization: Accelerating Deep Network Training by Reducing Inter... & 0.9929 (4{,}004) \\
+    \texttt{S\_win} & 1 & 2020 & NeurIPS & Language Models are Few-Shot Learners & 0.9459 (5{,}238) \\
+    \texttt{S\_win} & 2 & 2016 & CVPR & Deep Residual Learning for Image Recognition & 0.9457 (20{,}009) \\
+    \texttt{S\_win} & 3 & 2020 & ICML & A Simple Framework for Contrastive Learning of Visual Representations & 0.9455 (3{,}512) \\
+    \texttt{S\_win} & 4 & 2015 & ICLR & Very Deep Convolutional Networks for Large-Scale Image Recognition & 0.9454 (7{,}327) \\
+    \texttt{S\_win} & 5 & 2020 & ECCV & End-to-End Object Detection with Transformers & 0.9452 (2{,}575) \\
+    \texttt{S\_win} & 6 & 2015 & ICML & Batch Normalization: Accelerating Deep Network Training by Reducing Inter... & 0.9449 (4{,}004) \\
+    \texttt{S\_win} & 7 & 2020 & CVPR & Momentum Contrast for Unsupervised Visual Representation Learning & 0.9449 (2{,}896) \\
+    \texttt{S\_win} & 8 & 2015 & NeurIPS & Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Net... & 0.9448 (4{,}626) \\
+    \texttt{S\_win} & 9 & 2017 & NeurIPS & Attention is All you Need & 0.9445 (11{,}977) \\
+    \texttt{S\_win} & 10 & 2017 & CVPR & Densely Connected Convolutional Networks & 0.9434 (2{,}508) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{../artifacts/f3_final_2026-12-13/figures/fig3_top100_year_dist.png}
+  \caption{Phân bố năm xuất bản của Top-100 bài báo theo từng điểm F3 tại \texttt{obs\_year = 2025} (nguồn: \texttt{f3\_scores.csv}).}
+  \label{fig:top100_years}
+\end{figure}
+
+{\scriptsize
+\begin{longtable}{@{}rL{3.5cm}rrlL{5.6cm}r@{}}
+  \caption{Top 3 bài báo theo từng cụm chủ đề (sắp xếp theo $S_{\text{seminal\_cohort\_strict}}$).}
+  \label{tab:top3_clusters} \\
+  \toprule
+  \textbf{Cụm} & \textbf{Tên cụm} & \textbf{Hạng} & \textbf{Năm} & \textbf{Venue} & \textbf{Tiêu đề bài báo} & \textbf{$S_{\text{coh}}$ (InDeg)} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Cụm} & \textbf{Tên cụm} & \textbf{Hạng} & \textbf{Năm} & \textbf{Venue} & \textbf{Tiêu đề bài báo} & \textbf{$S_{\text{coh}}$ (InDeg)} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  0 & Deep Learning: Architecture \& Compression & 1 & 2012 & NeurIPS & ImageNet classification with deep convolutional neural networks & 0.9936 (6{,}421) \\
+  0 & Deep Learning: Architecture \& Compression & 2 & 2013 & ICML & On the importance of initialization and momentum in deep learning & 0.9886 (503) \\
+  0 & Deep Learning: Architecture \& Compression & 3 & 2010 & JMLR & Stacked Denoising Autoencoders: Learning Useful Representations... & 0.9868 (368) \\
+  1 & Graph Learning: Graph Neural Networks & 1 & 2017 & ICLR & Semi-Supervised Classification with Graph Convolutional Networks & 0.9653 (2{,}854) \\
+  1 & Graph Learning: Graph Neural Networks & 2 & 2013 & NeurIPS & Reasoning With Neural Tensor Networks for Knowledge Base Comple... & 0.9645 (128) \\
+  1 & Graph Learning: Graph Neural Networks & 3 & 2018 & ICLR & Graph Attention Networks & 0.9366 (1{,}926) \\
+  2 & Vision: 3D Reconstruction \& Geometry & 1 & 2011 & CVPR & Real-time human pose recognition in parts from single depth images & 0.9878 (292) \\
+  2 & Vision: 3D Reconstruction \& Geometry & 2 & 2015 & CVPR & 3D ShapeNets: A Deep Representation for Volumetric Shapes & 0.9726 (1{,}042) \\
+  2 & Vision: 3D Reconstruction \& Geometry & 3 & 2015 & CVPR & SUN RGB-D: A RGB-D scene understanding benchmark suite & 0.9678 (431) \\
+  3 & Trustworthy ML: Adversarial Robustness & 1 & 2015 & ICLR & Explaining and Harnessing Adversarial Examples & 0.9518 (2{,}424) \\
+  3 & Trustworthy ML: Adversarial Robustness & 2 & 2019 & ICLR & Benchmarking Neural Network Robustness to Common Corruptions an... & 0.9494 (1{,}010) \\
+  3 & Trustworthy ML: Adversarial Robustness & 3 & 2017 & ICCV & Least Squares Generative Adversarial Networks & 0.9485 (544) \\
+  4 & Vision: Detection \& Semantic Segmentation & 1 & 2012 & CVPR & Are we ready for autonomous driving? The KITTI vision benchmark... & 0.9851 (1{,}773) \\
+  4 & Vision: Detection \& Semantic Segmentation & 2 & 2015 & NeurIPS & Faster R-CNN: Towards Real-Time Object Detection with Region Pr... & 0.9841 (4{,}626) \\
+  4 & Vision: Detection \& Semantic Segmentation & 3 & 2014 & CVPR & Rich Feature Hierarchies for Accurate Object Detection and Sema... & 0.9756 (1{,}702) \\
+  5 & RL: Policy \& Offline Control & 1 & 2017 & AAAI & SeqGAN: Sequence Generative Adversarial Nets with Policy Gradient & 0.9463 (210) \\
+  5 & RL: Policy \& Offline Control & 2 & 2016 & ICML & Asynchronous Methods for Deep Reinforcement Learning & 0.9460 (906) \\
+  5 & RL: Policy \& Offline Control & 3 & 2021 & NeurIPS & Decision Transformer: Reinforcement Learning via Sequence Modeling & 0.9453 (486) \\
+  6 & Transfer Learning: Domain Adaptation & 1 & 2017 & ICCV & Unpaired Image-to-Image Translation Using Cycle-Consistent Adve... & 0.9662 (1{,}442) \\
+  6 & Transfer Learning: Domain Adaptation & 2 & 2018 & CVPR & StarGAN: Unified Generative Adversarial Networks for Multi-Doma... & 0.9509 (518) \\
+  6 & Transfer Learning: Domain Adaptation & 3 & 2018 & ECCV & Multimodal Unsupervised Image-to-Image Translation & 0.9475 (464) \\
+  7 & ML: Federated \& Trustworthy & 1 & 2011 & CVPR & Unbiased look at dataset bias & 0.9825 (529) \\
+  7 & ML: Federated \& Trustworthy & 2 & 2013 & ICML & Making a Science of Model Search: Hyperparameter Optimization i... & 0.9824 (106) \\
+  7 & ML: Federated \& Trustworthy & 3 & 2017 & ICML & Wasserstein Generative Adversarial Networks & 0.9770 (1{,}036) \\
+  8 & Vision: Video \& Action Understanding & 1 & 2014 & NeurIPS & Two-Stream Convolutional Networks for Action Recognition in Videos & 0.9753 (908) \\
+  8 & Vision: Video \& Action Understanding & 2 & 2015 & CVPR & Long-Term Recurrent Convolutional Networks for Visual Recogniti... & 0.9726 (646) \\
+  8 & Vision: Video \& Action Understanding & 3 & 2010 & ECCV & Convolutional Learning of Spatio-temporal Features & 0.9702 (101) \\
+  9 & Optimization: Stochastic \& Convex Methods & 1 & 2015 & ICLR & Adam: A Method for Stochastic Optimization & 0.9797 (13{,}865) \\
+  9 & Optimization: Stochastic \& Convex Methods & 2 & 2016 & NeurIPS & Learning to learn by gradient descent by gradient descent & 0.9769 (377) \\
+  9 & Optimization: Stochastic \& Convex Methods & 3 & 2011 & JMLR & Adaptive Subgradient Methods for Online Learning and Stochastic... & 0.9675 (1{,}001) \\
+  10 & Multimodal: Vision-Language \& Generation & 1 & 2013 & NeurIPS & Distributed Representations of Words and Phrases and their Comp... & 0.9805 (1{,}279) \\
+  10 & Multimodal: Vision-Language \& Generation & 2 & 2012 & NeurIPS & Multimodal learning with deep Boltzmann machines & 0.9697 (113) \\
+  10 & Multimodal: Vision-Language \& Generation & 3 & 2015 & ICML & Show, Attend and Tell: Neural Image Caption Generation with Vis... & 0.9652 (1{,}135) \\
+  11 & Probabilistic ML: Bayesian \& Causal & 1 & 2012 & NeurIPS & Practical Bayesian Optimization of Machine Learning Algorithms & 0.9937 (575) \\
+  11 & Probabilistic ML: Bayesian \& Causal & 2 & 2011 & ICML & Bayesian Learning via Stochastic Gradient Langevin Dynamics & 0.9911 (648) \\
+  11 & Probabilistic ML: Bayesian \& Causal & 3 & 2014 & ICLR & Auto-Encoding Variational Bayes & 0.9847 (5{,}361) \\
+  12 & Representation: Self \& Semi-Supervised & 1 & 2014 & NeurIPS & Semi-supervised Learning with Deep Generative Models & 0.9923 (373) \\
+  12 & Representation: Self \& Semi-Supervised & 2 & 2016 & NeurIPS & Improved Techniques for Training GANs & 0.9802 (1{,}439) \\
+  12 & Representation: Self \& Semi-Supervised & 3 & 2011 & JMLR & Scikit-learn: Machine Learning in Python & 0.9685 (1{,}443) \\
+  13 & RL: Multi-Agent \& Embodied AI & 1 & 2019 & ICCV & Habitat: A Platform for Embodied AI Research & 0.9454 (432) \\
+  13 & RL: Multi-Agent \& Embodied AI & 2 & 2020 & ICLR & Dream to Control: Learning Behaviors by Latent Imagination & 0.9362 (433) \\
+  13 & RL: Multi-Agent \& Embodied AI & 3 & 2019 & ICML & Learning Latent Dynamics for Planning from Pixels & 0.9344 (419) \\
+  14 & Theory: Bandits \& Bounds & 1 & 2012 & JMLR & A Kernel Two-Sample Test & 0.9936 (816) \\
+  14 & Theory: Bandits \& Bounds & 2 & 2013 & NeurIPS & Sinkhorn Distances: Lightspeed Computation of Optimal Transport & 0.9837 (903) \\
+  14 & Theory: Bandits \& Bounds & 3 & 2015 & NeurIPS & Learning with a Wasserstein Loss & 0.9780 (123) \\
+  15 & Generative: Diffusion \& Score Models & 1 & 2019 & ICLR & Large Scale GAN Training for High Fidelity Natural Image Synthesis & 0.9537 (1{,}330) \\
+  15 & Generative: Diffusion \& Score Models & 2 & 2019 & NeurIPS & Generating Diverse High-Fidelity Images with VQ-VAE-2 & 0.9524 (506) \\
+  15 & Generative: Diffusion \& Score Models & 3 & 2015 & ICML & Deep Unsupervised Learning using Nonequilibrium Thermodynamics & 0.9505 (2{,}247) \\
+  16 & NLP: Large Language Models & 1 & 2015 & ICCV & VQA: Visual Question Answering & 0.9596 (1{,}078) \\
+  16 & NLP: Large Language Models & 2 & 2017 & CVPR & CLEVR: A Diagnostic Dataset for Compositional Language and Elem... & 0.9523 (717) \\
+  16 & NLP: Large Language Models & 3 & 2019 & ICLR & GLUE: A Multi-Task Benchmark and Analysis Platform for Natural... & 0.9439 (918) \\
+  17 & Generalization: Few-Shot \& Zero-Shot & 1 & 2010 & CVPR & SUN database: Large-scale scene recognition from abbey to zoo & 0.9863 (925) \\
+  17 & Generalization: Few-Shot \& Zero-Shot & 2 & 2014 & ICML & DeCAF: A Deep Convolutional Activation Feature for Generic Visu... & 0.9846 (588) \\
+  17 & Generalization: Few-Shot \& Zero-Shot & 3 & 2017 & ICML & Model-Agnostic Meta-Learning for Fast Adaptation of Deep Networks & 0.9726 (1{,}990) \\
+  18 & Sequential: Dynamics \& Time Series & 1 & 2015 & ICLR & Neural Machine Translation by Jointly Learning to Align and Tra... & 0.9900 (1{,}615) \\
+  18 & Sequential: Dynamics \& Time Series & 2 & 2010 & CVPR & Secrets of optical flow estimation and their principles & 0.9756 (160) \\
+  18 & Sequential: Dynamics \& Time Series & 3 & 2015 & NeurIPS & Convolutional LSTM Network: A Machine Learning Approach for Pre... & 0.9658 (476) \\
+  19 & Vision: Image Restoration \& Synthesis & 1 & 2014 & ECCV & Spatial Pyramid Pooling in Deep Convolutional Networks for Visu... & 0.9790 (495) \\
+  19 & Vision: Image Restoration \& Synthesis & 2 & 2014 & CVPR & Learning and Transferring Mid-level Image Representations Using... & 0.9703 (212) \\
+  19 & Vision: Image Restoration \& Synthesis & 3 & 2015 & ICML & DRAW: A Recurrent Neural Network For Image Generation & 0.9695 (325) \\
+\end{longtable}
+}
+
+\section{Đánh giá Ground Truth 3 Tầng (Mục 5.3.6)}
+\label{sec:gold_eval}
+
+Toàn bộ ba tệp chuẩn vàng đã được đối chiếu chặt chẽ với \texttt{nodes.parquet} qua bộ ba $(\text{norm\_title}, \text{venue}, \text{year})$ (đạt 100\% khớp chính xác trên các dòng CSV: 47/47 ToT, 123/123 Best Paper, 12{,}979/12{,}979 Oral/Spotlight/Poster) và gắn mã \texttt{paper\_id} cùng \texttt{source\_url}. Giao nhau giữa các tầng gồm: ToT $\cap$ Best $= 2$, ToT $\cap$ Oral/Poster $= 0$, Best $\cap$ Oral/Poster $= 42$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phễu lọc mẫu chuẩn vàng 3 tầng từ đầu vào thô đến tập \textit{eligible} (\texttt{obs\_year = 2025}).}
+  \label{tab:gold_funnel}
+  \small
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    \textbf{Tầng chuẩn vàng} & \textbf{Đầu vào thô} & \textbf{CSV sạch} & \textbf{Khớp node} & \textbf{In-corpus} & \textbf{Năm $\le 2025$} & \textbf{Elig. Global} & \textbf{Elig. Window} \\
+    \midrule
+    Tầng 1: Test-of-Time & 49 & 47 & 47 & 47 & 47 & 46 & 46 \\
+    Tầng 2: Best/Outstanding & 127 & 123 & 123 & 123 & 123 & 119 & 92 \\
+    Tầng 3: Oral/Spotlight vs Poster & 13{,}052 & 12{,}979 & 12{,}979 & 12{,}979 & 12{,}979 & 10{,}053 & 7{,}566 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả Tầng 1 (Test-of-Time, $n = 46$ bài \textit{eligible}) so sánh trên cùng tập bài với các baseline.}
+  \label{tab:gold_t1}
+  \scriptsize
+  \begin{tabular}{@{}llrrrrrr@{}}
+    \toprule
+    \textbf{Tập đánh giá} & \textbf{Phương pháp} & \textbf{n} & \textbf{R@100} & \textbf{R@500} & \textbf{Median Pct [95\% CI]} & \textbf{Mean Pct [95\% CI]} \\
+    \midrule
+    Global eligible & \texttt{S\_seminal\_strict} & 46 & 0.457 & 0.674 & 99.70 [99.06, 99.89] & 98.82 [98.20, 99.32] \\
+    Global eligible & \texttt{S\_seminal\_cohort\_strict} & 46 & N/A (cohort) & N/A (cohort) & 98.79 [97.87, 100.00] & 97.11 [95.82, 98.27] \\
+    Global eligible & \texttt{in\_degree} & 46 & 0.413 & 0.630 & 99.63 [98.77, 99.80] & 98.25 [97.35, 98.98] \\
+    Global eligible & \texttt{pagerank} & 46 & 0.457 & 0.783 & 99.71 [99.52, 99.85] & 99.18 [98.81, 99.48] \\
+    Global eligible & \texttt{A\_score\_strict} & 46 & 0.413 & 0.565 & 99.52 [98.24, 99.88] & 97.81 [96.54, 98.77] \\
+    Global eligible & \texttt{F\_score\_strict} & 46 & 0.435 & 0.674 & 99.73 [99.35, 99.87] & 98.63 [97.95, 99.20] \\
+    Window eligible & \texttt{S\_window\_strict} & 46 & 0.283 & 0.457 & 96.16 [87.68, 98.94] & 86.52 [81.27, 91.26] \\
+    Window eligible & \texttt{S\_seminal\_strict} & 46 & 0.457 & 0.674 & 99.41 [98.14, 99.79] & 97.75 [96.62, 98.68] \\
+    Window eligible & \texttt{S\_seminal\_cohort\_strict} & 46 & N/A (cohort) & N/A (cohort) & 98.61 [97.53, 100.00] & 96.34 [94.63, 97.87] \\
+    Window eligible & \texttt{window\_in\_degree} & 46 & 0.348 & 0.522 & 97.96 [94.56, 99.43] & 91.18 [86.51, 94.79] \\
+    Window eligible & \texttt{in\_degree} & 46 & 0.457 & 0.674 & 99.43 [98.12, 99.70] & 97.40 [96.09, 98.48] \\
+    Window eligible & \texttt{pagerank} & 46 & 0.457 & 0.783 & 99.45 [99.07, 99.69] & 98.46 [97.80, 99.02] \\
+    Window eligible & \texttt{A\_score\_strict} & 46 & 0.435 & 0.609 & 99.20 [97.18, 99.78] & 96.63 [94.79, 98.04] \\
+    Window eligible & \texttt{F\_score\_strict} & 46 & 0.435 & 0.674 & 99.46 [98.71, 99.74] & 97.31 [95.98, 98.43] \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả Tầng 2 (Best/Outstanding Paper): phân vị trong từng năm (\textit{within-year percentile}) trên tập \textit{window eligible} ($n = 92$, và $n = 90$ sau khi loại 2 bài trùng ToT).}
+  \label{tab:gold_t2}
+  \scriptsize
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    \textbf{Phương pháp} & \textbf{n} & \textbf{Median Pct [95\% CI] (Full)} & \textbf{Mean Pct [95\% CI] (Full)} & \textbf{Median Pct (Loại trùng ToT, $n=90$)} \\
+    \midrule
+    \texttt{S\_window\_strict} & 92 & 79.62 [60.85, 86.41] & 67.03 [60.79, 73.30] & 78.20 \\
+    \texttt{S\_seminal\_strict} & 92 & 81.04 [66.15, 88.55] & 68.61 [62.45, 74.76] & 80.35 \\
+    \texttt{S\_seminal\_cohort\_strict} & 92 & 83.11 [71.80, 92.33] & 73.06 [67.11, 78.43] & 82.49 \\
+    \texttt{window\_in\_degree} & 92 & 79.38 [68.26, 87.87] & 69.50 [63.39, 75.42] & 78.29 \\
+    \texttt{in\_degree} & 92 & 80.24 [70.61, 88.03] & 70.49 [64.46, 76.39] & 79.00 \\
+    \texttt{pagerank} & 92 & 84.28 [76.38, 87.15] & 74.64 [69.34, 79.60] & 83.64 \\
+    \texttt{A\_score\_strict} & 92 & 77.21 [63.95, 87.95] & 67.67 [61.59, 73.82] & 75.99 \\
+    \texttt{F\_score\_strict} & 92 & 79.33 [66.21, 88.15] & 69.17 [63.18, 75.15] & 76.35 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả Tầng 3 (Oral + Spotlight vs. Poster): ROC-AUC phân tầng theo $(\text{venue}, \text{year})$ và hiệu chỉnh đa kiểm định Holm / FDR.}
+  \label{tab:gold_t3}
+  \scriptsize
+  \begin{tabular}{@{}llrrrrrr@{}}
+    \toprule
+    \textbf{Tập đánh giá} & \textbf{Phương pháp} & \textbf{n} & \textbf{Strata} & \textbf{Macro AUC [95\% CI]} & \textbf{Weighted AUC [95\% CI]} & \textbf{Holm $<.05$} & \textbf{FDR $<.05$} \\
+    \midrule
+    Window (2018--2020) & \texttt{S\_window\_strict} & 7{,}566 & 9 & 0.5827 [0.5579, 0.6081] & 0.5721 [0.5538, 0.5895] & 5/9 & 7/9 \\
+    Window (2018--2020) & \texttt{S\_seminal\_strict} & 7{,}566 & 9 & 0.5921 [0.5680, 0.6161] & 0.5795 [0.5625, 0.5975] & 5/9 & 9/9 \\
+    Window (2018--2020) & \texttt{S\_seminal\_cohort\_strict} & 7{,}566 & 9 & 0.6077 [0.5831, 0.6293] & 0.5944 [0.5763, 0.6109] & 9/9 & 9/9 \\
+    Window (2018--2020) & \texttt{window\_in\_degree} & 7{,}566 & 9 & 0.5890 [0.5656, 0.6115] & 0.5789 [0.5631, 0.5962] & 6/9 & 8/9 \\
+    Window (2018--2020) & \texttt{in\_degree} & 7{,}566 & 9 & 0.5893 [0.5665, 0.6128] & 0.5794 [0.5614, 0.5973] & 6/9 & 9/9 \\
+    Window (2018--2020) & \texttt{pagerank} & 7{,}566 & 9 & 0.6091 [0.5877, 0.6313] & 0.5978 [0.5832, 0.6150] & 9/9 & 9/9 \\
+    Window (2018--2020) & \texttt{A\_score\_strict} & 7{,}566 & 9 & 0.5844 [0.5601, 0.6076] & 0.5735 [0.5565, 0.5904] & 5/9 & 7/9 \\
+    Window (2018--2020) & \texttt{F\_score\_strict} & 7{,}566 & 9 & 0.5951 [0.5715, 0.6169] & 0.5808 [0.5641, 0.5977] & 5/9 & 9/9 \\
+    Global (2018--2021) & \texttt{S\_seminal\_strict} & 10{,}053 & 11 & 0.5916 [0.5716, 0.6125] & 0.5796 [0.5655, 0.5945] & 9/11 & 11/11 \\
+    Global (2018--2021) & \texttt{S\_seminal\_cohort\_strict} & 10{,}053 & 11 & 0.6080 [0.5892, 0.6277] & 0.5972 [0.5825, 0.6127] & 11/11 & 11/11 \\
+    Global (2018--2021) & \texttt{in\_degree} & 10{,}053 & 11 & 0.5920 [0.5729, 0.6113] & 0.5831 [0.5692, 0.5989] & 10/11 & 10/11 \\
+    Global (2018--2021) & \texttt{pagerank} & 10{,}053 & 11 & 0.6108 [0.5918, 0.6306] & 0.6022 [0.5881, 0.6168] & 11/11 & 11/11 \\
+    Global (2018--2021) & \texttt{A\_score\_strict} & 10{,}053 & 11 & 0.5863 [0.5666, 0.6064] & 0.5758 [0.5604, 0.5912] & 8/11 & 10/11 \\
+    Global (2018--2021) & \texttt{F\_score\_strict} & 10{,}053 & 11 & 0.5924 [0.5718, 0.6107] & 0.5785 [0.5621, 0.5935] & 11/11 & 11/11 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Chi tiết Tầng 3 theo 9 phân tầng $(\text{venue}, \text{year})$ trên tập \textit{window eligible} đối với $S_{\text{window\_strict}}$ và $S_{\text{seminal\_cohort\_strict}}$.}
+  \label{tab:gold_t3_strata}
+  \scriptsize
+  \begin{tabular}{@{}llrrrrrrr@{}}
+    \toprule
+    \textbf{Venue} & \textbf{Năm} & \textbf{Oral/Spot.} & \textbf{Poster} & \textbf{AUC ($S_{\text{win}}$)} & \textbf{95\% CI ($S_{\text{win}}$)} & \textbf{$p_{\text{Holm}}$ ($S_{\text{win}}$)} & \textbf{$p_{\text{FDR}}$ ($S_{\text{win}}$)} & \textbf{AUC ($S_{\text{coh}}$)} \\
+    \midrule
+    CVPR & 2019 & 263 & 853 & 0.5826 & [0.5419, 0.6205] & 1.76e-04 & 7.55e-05 & 0.5994 \\
+    CVPR & 2020 & 300 & 965 & 0.5810 & [0.5426, 0.6187] & 8.78e-05 & 4.94e-05 & 0.5941 \\
+    ICCV & 2019 & 179 & 733 & 0.6098 & [0.5637, 0.6578] & 2.32e-05 & 2.32e-05 & 0.6076 \\
+    ICLR & 2018 & 23 & 272 & 0.6121 & [0.4842, 0.7352] & 1.12e-01 & 4.79e-02 & 0.6533 \\
+    ICLR & 2019 & 23 & 387 & 0.6596 & [0.5320, 0.7853] & 2.53e-02 & 9.11e-03 & 0.6713 \\
+    ICLR & 2020 & 137 & 409 & 0.5820 & [0.5211, 0.6370] & 1.21e-02 & 4.53e-03 & 0.6109 \\
+    NeurIPS & 2018 & 148 & 530 & 0.5556 & [0.4995, 0.6089] & 7.73e-02 & 2.90e-02 & 0.6164 \\
+    NeurIPS & 2019 & 163 & 840 & 0.5377 & [0.4905, 0.5876] & 1.27e-01 & 7.15e-02 & 0.5718 \\
+    NeurIPS & 2020 & 299 & 1042 & 0.5237 & [0.4879, 0.5595] & 1.27e-01 & 1.06e-01 & 0.5444 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent\textbf{Diễn giải trung thực kết quả chuẩn vàng:}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Tầng 1 (ToT):} Hội đồng giải thưởng Test-of-Time xét mạnh đến mức độ ảnh hưởng trích dẫn, nên \texttt{pagerank} ($R@500 = 0.783$) và \texttt{in\_degree} đạt kết quả tương đương hoặc cao hơn nhẹ so với $S_{\text{seminal}}$ ($R@500 = 0.674$, median percentile $99.70$). Tầng 1 đóng vai trò kiểm tra độ hợp lý (\textit{sanity check}).
+  \item \textbf{Tầng 2 (Best Paper):} Phản ánh \textit{chất lượng được công nhận sớm lúc xuất bản}, không đồng nghĩa tuyệt đối với tính nền tảng về sau; độ tách biệt ổn định ở mức median $79.62$--$83.11$ trong từng năm.
+  \item \textbf{Tầng 3 (Oral/Spotlight vs. Poster):} Nhãn Oral tạo lợi thế phơi bày (\textit{visibility bias}) khiến bài nhận thêm trích dẫn, do đó AUC ($0.583$--$0.608$) phản ánh cả hiệu ứng phơi bày lẫn chất lượng công trình. Với $7{,}566$--$10{,}053$ mẫu, $p$-value nhỏ là tất yếu nên kết luận dựa trên kích thước hiệu ứng ROC-AUC kèm 95\% CI.
+\end{itemize}
+
+\section{Phân tích Độ nhạy, Hạn chế và Các Hạng mục Tiếp theo (Mục 5.3 \& 5.5)}
+\label{sec:sensitivity_limitations}
+
+Bảng~\ref{tab:sensitivity} tóm tắt phân tích độ nhạy khi thay đổi số cụm $k \in \{10, 20, 30, 40\}$, trọng số $w_{\text{auth}} \in \{0.3, 0.5, 0.7\}$, và cắt bỏ luân phiên hai thành phần nền tảng (\texttt{desc\_3hop} và \texttt{credit\_evidence}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phân tích độ nhạy theo $k$, $w_{\text{auth}}$ và thành phần \texttt{desc\_3hop} vs. \texttt{credit\_evidence}.}
+  \label{tab:sensitivity}
+  \scriptsize
+  \begin{tabular}{@{}llrrrrrr@{}}
+    \toprule
+    \textbf{Trục thử nghiệm} & \textbf{Cấu hình} & \textbf{\% \texttt{year\_x\_cluster}} & $\boldsymbol{\rho_{\text{year}}(\text{coh})}$ & \textbf{T1 Med (coh)} & \textbf{T2 Med (win)} & \textbf{T3 AUC (win)} \\
+    \midrule
+    Số cụm $k$ & $k=10$ (sil=0.071) & 99.4\% & +0.0019 & 98.87 & 79.62 & 0.5827 \\
+    Số cụm $k$ & $k=20$ (sil=0.081) & 98.2\% & -0.0018 & 98.79 & 79.62 & 0.5827 \\
+    Số cụm $k$ & $k=30$ (sil=0.093) & 96.6\% & +0.0012 & 98.74 & 79.62 & 0.5827 \\
+    Số cụm $k$ & $k=40$ (sil=0.090) & 94.9\% & +0.0018 & 98.86 & 79.62 & 0.5827 \\
+    Trọng số $w_{\text{auth}}$ & $w_{\text{auth}} = 0.3$ & 98.2\% & +0.0004 & 98.75 & 77.99 & 0.5838 \\
+    Trọng số $w_{\text{auth}}$ & $w_{\text{auth}} = 0.5$ & 98.2\% & -0.0018 & 98.79 & 79.62 & 0.5827 \\
+    Trọng số $w_{\text{auth}}$ & $w_{\text{auth}} = 0.7$ & 98.2\% & -0.0044 & 98.85 & 77.91 & 0.5801 \\
+    Ablation F & default (0.20 desc + 0.20 credit) & 98.2\% & -0.0018 & 98.79 & 79.62 & 0.5827 \\
+    Ablation F & desc\_3hop\_only (0.40 desc + 0.00 credit) & 98.2\% & -0.0016 & 98.88 & 79.62 & 0.5827 \\
+    Ablation F & credit\_evidence\_only (0.00 desc + 0.40 credit) & 98.2\% & -0.0025 & 98.64 & 79.62 & 0.5827 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Hạn chế Đã biết (Số liệu Thực đo)}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Phân cụm ngữ nghĩa:} \texttt{silhouette\_cosine} $= 0.0810$ (thấp do các chủ đề AI chồng lấn tự nhiên) và dùng \texttt{tfidf\_svd} thay cho SPECTER. Tại $k=40$, tỷ lệ cohort mức \texttt{year\_x\_cluster} giảm xuống $94.9\%$ ($<95\%$), củng cố lựa chọn $k=20$ ($98.2\%$).
+  \item \textbf{Thiên kiến chỉ số thành phần:} \texttt{k\_core} có $\rho(\text{year}) = +0.3161$ và đạt trần $40$; \texttt{breadth} có $\rho(\text{year}) = -0.1742$ (và tương quan yếu với các chỉ số quyền lực, $\rho(\text{in\_degree}, \text{breadth}) = 0.02$); \texttt{desc\_3hop} $= 0$ ở 7.49\% bài \textit{eligible}.
+  \item \textbf{Chuẩn hóa cohort:} $\rho(\text{year})$ của $S_{\text{seminal\_cohort\_strict}}$ bằng $-0.0018$ là hệ quả trực tiếp của phép xếp hạng theo nhóm năm--cụm.
+  \item \textbf{Phạm vi đồ thị:} Bậc vào chỉ đếm trích dẫn nội bộ trong 8 hội nghị/tạp chí; năm 2026 bị loại khỏi bản chốt do thiếu dữ liệu cuối năm.
+\end{enumerate}
+
+\subsection{Các Việc Nhóm Cần Bổ sung Thủ công}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Chấm tay 210 cạnh Audit:} Đã đóng băng tại \texttt{audit/edge\_audit\_sample.csv}; khi chấm xong chạy \texttt{audit/eval\_f3\_edge\_audit.py} để kiểm chứng luật \textit{strong edge} (kèm Wilson CI, Fisher test và Cohen's $\kappa$).
+  \item \textbf{Chấm độ chính xác tên cụm:} Hai thành viên chốt 20 tên cụm cuối và điền cột \texttt{matches\_cluster\_name} trên 400 mẫu trong \texttt{cluster\_name\_validation\_sample.csv}.
+  \item \textbf{Nguồn dữ liệu \& Tài liệu tham khảo:} Nhóm bổ sung mô tả chi tiết quá trình crawl Semantic Scholar / OpenAlex và danh sách \texttt{.bib} vào báo cáo tổng hợp.
+\end{itemize}
+
+\end{document}

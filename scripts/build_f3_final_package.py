@@ -29,16 +29,47 @@ def _save_tables(
     cs = diag["corpus_stats"]
     edge_ev = report.get("edge_evidence_stats", {})
 
+    f0_stats = json.loads(Path("artifacts/f0_stats.json").read_text(encoding="utf-8"))
+    nodes_all = pd.read_parquet("data/processed/nodes.parquet", columns=["node_idx", "year", "in_corpus"])
+    edges_cite_all = pd.read_parquet("data/processed/edges_cite.parquet", columns=["src_idx", "dst_idx"])
+    edges_flow_all = pd.read_parquet("data/processed/edges_flow.parquet", columns=["src_idx", "dst_idx"])
+    obs_y = int(diag["obs_year"])
+    valid_2025 = set(nodes_all.loc[nodes_all["year"] <= obs_y, "node_idx"].to_numpy(dtype=np.int64))
+    cite_2025_mask = edges_cite_all["src_idx"].isin(valid_2025) & edges_cite_all["dst_idx"].isin(valid_2025)
+    flow_2025_mask = edges_flow_all["src_idx"].isin(valid_2025) & edges_flow_all["dst_idx"].isin(valid_2025)
+    n_cite_dropped_2026 = int((~cite_2025_mask).sum())
+    n_flow_dropped_2026 = int((~flow_2025_mask).sum())
+
+    # Table 1b: Edge & node filtering funnel (F0 -> obs_year snapshot)
+    t1b_rows = [
+        {"stage": "Nodes (clean F0 corpus, 2010-2026)", "count": int(f0_stats["n_nodes"]), "delta": 0, "note": "All in_corpus=True (no external nodes)"},
+        {"stage": f"Nodes excluded (year > {obs_y})", "count": int((nodes_all["year"] > obs_y).sum()), "delta": -int((nodes_all["year"] > obs_y).sum()), "note": "Incomplete year 2026 excluded"},
+        {"stage": f"Snapshot nodes (year <= {obs_y})", "count": int(cs["n_nodes_snapshot"]), "delta": 0, "note": "Official snapshot"},
+        {"stage": "G_cite clean F0 edges (all years)", "count": int(f0_stats["n_edges_cite"]), "delta": 0, "note": "Post-LSH dedup internal corpus edges"},
+        {"stage": "Reverse-time edges dropped (src_year < dst_year)", "count": int(f0_stats["reverse_time_edges_dropped"]), "delta": -int(f0_stats["reverse_time_edges_dropped"]), "note": "Removed when building G_flow DAG"},
+        {"stage": "Same-year cycle edges removed (Tarjan SCC)", "count": int(f0_stats["same_year_cycle_edges_removed"]), "delta": -int(f0_stats["same_year_cycle_edges_removed"]), "note": "Removed to ensure strict DAG"},
+        {"stage": "G_flow DAG edges (all years)", "count": int(f0_stats["n_edges_flow_dag"]), "delta": 0, "note": "Clean all-year DAG"},
+        {"stage": f"G_cite edges excluded (year > {obs_y})", "count": n_cite_dropped_2026, "delta": -n_cite_dropped_2026, "note": "Temporal cutoff"},
+        {"stage": f"G_flow edges excluded (year > {obs_y})", "count": n_flow_dropped_2026, "delta": -n_flow_dropped_2026, "note": "Temporal cutoff"},
+        {"stage": f"Snapshot G_cite edges (year <= {obs_y})", "count": int(cs["n_edges_cite_snapshot"]), "delta": 0, "note": "Matches cite_2025_mask"},
+        {"stage": f"Snapshot G_flow edges (year <= {obs_y})", "count": int(cs["n_edges_flow_snapshot"]), "delta": 0, "note": "Matches flow_2025_mask"},
+    ]
+    pd.DataFrame(t1b_rows).to_csv(tables_dir / "table1b_edge_funnel.csv", index=False)
+
     # Table 1: Dataset & eligibility
     t1_rows = [
         {"item": "Snapshot obs_year", "value": diag["obs_year"]},
-        {"item": "Total nodes in snapshot", "value": cs["n_nodes_snapshot"]},
-        {"item": "In-corpus papers", "value": cs["n_corpus"]},
-        {"item": "Outside-corpus papers", "value": cs["n_outside"]},
+        {"item": "Total F0 clean nodes (2010-2026)", "value": int(f0_stats["n_nodes"])},
+        {"item": "Total nodes in snapshot (<= 2025)", "value": cs["n_nodes_snapshot"]},
+        {"item": "In-corpus papers (snapshot)", "value": cs["n_corpus"]},
+        {"item": "Outside-corpus papers (snapshot)", "value": cs["n_outside"]},
         {"item": "Corpus with abstract >= 20 chars", "value": cs["n_corpus_has_abs_20"]},
         {"item": "Corpus with abstract >= 50 chars", "value": cs["n_corpus_has_abs_50"]},
         {"item": "Corpus with valid year", "value": cs["n_corpus_has_year"]},
         {"item": "Corpus with references", "value": cs["n_corpus_has_refs"]},
+        {"item": "G_cite edges (all F0)", "value": int(f0_stats["n_edges_cite"])},
+        {"item": "Reverse-time edges dropped (F0)", "value": int(f0_stats["reverse_time_edges_dropped"])},
+        {"item": "Same-year cycle edges removed (F0)", "value": int(f0_stats["same_year_cycle_edges_removed"])},
         {"item": "G_cite edges (year <= obs_year)", "value": cs["n_edges_cite_snapshot"]},
         {"item": "G_flow DAG edges (year <= obs_year)", "value": cs["n_edges_flow_snapshot"]},
         {"item": "Eligible (global & cohort)", "value": cs["n_eligible_global"]},
@@ -98,9 +129,9 @@ def _save_tables(
     pd.DataFrame(ms_rows).to_csv(tables_dir / "table4_metrics_summary.csv", index=False)
     pd.DataFrame(diag["spearman_matrix"]).to_csv(tables_dir / "table4b_spearman_matrix.csv")
 
-    # Table 5: Rankings (Top 10 per score, Top 3 per cluster, cohort & quadrant counts)
+    # Table 5: Rankings (Top 10 per global/window score, Top 3 per cluster, cohort & quadrant counts)
     top10_rows = []
-    for col in ("S_seminal_strict", "S_window_strict", "S_seminal_cohort_strict"):
+    for col in ("S_seminal_strict", "S_window_strict"):
         sub = f3_df.dropna(subset=[col]).sort_values([col, "in_degree"], ascending=[False, False]).head(10)
         for rank, row in enumerate(sub.itertuples(index=False), start=1):
             top10_rows.append(
@@ -123,7 +154,10 @@ def _save_tables(
     top3_cl_rows = []
     el_df = f3_df[f3_df["status"] == "eligible"].copy()
     for cl_id, grp in el_df.groupby("cluster", sort=True):
-        top3 = grp.sort_values(["S_seminal_strict", "in_degree"], ascending=[False, False]).head(3)
+        top3 = grp.sort_values(
+            ["S_seminal_cohort_strict", "S_seminal_strict", "in_degree"],
+            ascending=[False, False, False],
+        ).head(3)
         for rank, row in enumerate(top3.itertuples(index=False), start=1):
             top3_cl_rows.append(
                 {
@@ -134,8 +168,8 @@ def _save_tables(
                     "year": int(row.year),
                     "venue": row.venue,
                     "in_degree": int(row.in_degree),
-                    "S_seminal_strict": float(row.S_seminal_strict),
                     "S_seminal_cohort_strict": float(row.S_seminal_cohort_strict) if np.isfinite(row.S_seminal_cohort_strict) else None,
+                    "S_seminal_strict": float(row.S_seminal_strict),
                     "title": row.title,
                 }
             )
@@ -180,6 +214,16 @@ def _save_tables(
     ]
     for r in t1_rows:
         md.append(f"| {r['item']} | {r['value']:,} |")
+
+    md += [
+        "",
+        "## Table 1b: Node & Edge Filtering Funnel (F0 -> obs_year=2025)",
+        "| Stage | Count | Delta | Note |",
+        "|---|---:|---:|---|",
+    ]
+    for r in t1b_rows:
+        d_str = f"{r['delta']:+,}" if r["delta"] != 0 else "0"
+        md.append(f"| {r['stage']} | {r['count']:,} | {d_str} | {r['note']} |")
 
     md += [
         "",
