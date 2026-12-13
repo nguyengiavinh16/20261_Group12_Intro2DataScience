@@ -97,6 +97,11 @@ NAME_STOP = set(ENGLISH_STOP_WORDS) | {
     "benchmarks", "dataset", "datasets", "mathbf", "mathcal", "mathrm", "mathbb",
     "textbf", "usepackage", "frac", "begin", "sep", "cite", "et", "al", "ref",
     "fig", "figure", "table", "arxiv", "preprint", "abstract", "pdf", "github", "com",
+    "model", "models", "data", "learning", "network", "networks", "neural", "deep",
+    "algorithm", "algorithms", "training", "information", "features", "feature",
+    "representation", "representations", "framework", "system", "systems", "study",
+    "analysis", "high", "large", "small", "real", "world", "time", "multi", "end",
+    "scale", "level", "driven", "aware", "guided", "via", "towards",
 }
 
 
@@ -263,9 +268,13 @@ def _cluster_snapshot(
     n_clusters: Optional[int],
     min_cluster_size: int,
     seed: int,
+    min_abstract_len: int = 50,
+    obs_year: Optional[int] = None,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
     """
     Phân cụm chủ đề bằng KMeans/MiniBatchKMeans trên lát cắt `year <= obs_year` (không leakage).
+    Chỉ fit tâm cụm trên bài trong corpus (`in_corpus`) có độ dài abstract >= `min_abstract_len`,
+    sau đó gán tất cả node có embedding hợp lệ vào tâm gần nhất.
     Trả về nhãn cụm (-1 nếu không có embedding hợp lệ) và thống kê chất lượng cụm.
     """
     n = len(sub_nodes)
@@ -279,20 +288,30 @@ def _cluster_snapshot(
         return np.full(n, -1, dtype=np.int32), {"status": "insufficient_embeddings", "n_valid": int(len(idx))}
 
     z = normalize(sub_embs[idx].astype(np.float32), norm="l2")
-    if "has_abstract" in sub_nodes.columns:
+    if "in_corpus" in sub_nodes.columns:
+        in_corpus_idx = sub_nodes["in_corpus"].to_numpy(dtype=bool)[idx]
+    else:
+        in_corpus_idx = np.ones(len(idx), dtype=bool)
+
+    if "abstract" in sub_nodes.columns:
+        abs_len_all = sub_nodes["abstract"].fillna("").astype(str).str.strip().str.len().to_numpy()
+        has_abs = (abs_len_all >= int(min_abstract_len))[idx]
+    elif "has_abstract" in sub_nodes.columns:
         has_abs = sub_nodes["has_abstract"].to_numpy(dtype=bool)[idx]
     else:
         has_abs = np.ones(len(idx), dtype=bool)
 
+    fit_cand = has_abs & in_corpus_idx
+
     if n_clusters is None:
-        n_fit_est = int(has_abs.sum()) if int(has_abs.sum()) >= 30 else len(z)
+        n_fit_est = int(fit_cand.sum()) if int(fit_cand.sum()) >= 30 else len(z)
         k_min = 6
         k_max = min(40, max(k_min + 1, n_fit_est // 15))
         if n_fit_est < 50 or k_max <= k_min:
             k = max(2, min(4, n_fit_est // 5))
         else:
             ks = list(range(k_min, k_max + 1, 2))
-            z_sel = z[has_abs] if int(has_abs.sum()) >= 30 else z
+            z_sel = z[fit_cand] if int(fit_cand.sum()) >= 30 else (z[in_corpus_idx] if int(in_corpus_idx.sum()) >= 30 else z)
             rng = np.random.RandomState(seed)
             sidx = rng.choice(len(z_sel), size=min(len(z_sel), 8000), replace=False)
             res = []
@@ -316,10 +335,14 @@ def _cluster_snapshot(
     else:
         k = int(n_clusters)
 
-    fit_m = has_abs.copy()
+    k_init = int(k)
+    fit_m = fit_cand.copy()
     k = min(k, max(2, len(z) // 5))
     if int(fit_m.sum()) < max(30, 3 * k):
-        fit_m[:] = True
+        if int(in_corpus_idx.sum()) >= max(30, 3 * k):
+            fit_m = in_corpus_idx.copy()
+        else:
+            fit_m[:] = True
     z_fit = z[fit_m]
     k = min(k, max(2, len(z_fit) // 5))
 
@@ -357,11 +380,25 @@ def _cluster_snapshot(
     cluster = np.full(n, -1, dtype=np.int32)
     cluster[idx] = lab.astype(np.int32)
 
+    LOGGER.info(
+        "F3 Cluster (T=%s): fit KMeans trên %d node corpus có abstract >= %d ký tự (tổng %d node hợp lệ, k_init=%d -> k_final=%d)",
+        str(obs_year) if obs_year is not None else "?",
+        int(len(z_fit)),
+        int(min_abstract_len),
+        int(len(idx)),
+        int(k_init),
+        int(k_final),
+    )
+
     info: Dict[str, Any] = {
         "status": "clustered",
         "k": k_final,
+        "k_init": k_init,
+        "k_final": k_final,
         "n_valid": int(len(idx)),
         "n_fit": int(len(z_fit)),
+        "n_corpus_fit": int(len(z_fit)),
+        "min_abstract_len": int(min_abstract_len),
     }
     if k_final >= 2 and len(z) >= 20:
         rng = np.random.RandomState(seed)
@@ -377,7 +414,10 @@ def _name_clusters_ctfidf(
     clusters: np.ndarray,
     sub_embs: Optional[np.ndarray],
     s_seminal_strict: np.ndarray,
-    top_terms: int = 8,
+    top_terms: int = 15,
+    in_corpus: Optional[np.ndarray] = None,
+    eligible_mask: Optional[np.ndarray] = None,
+    cluster_names_map: Optional[Dict[int, str]] = None,
 ) -> pd.DataFrame:
     """Đặt tên cụm tự động bằng c-TF-IDF (title + abstract) kèm 3 bài đại diện gần tâm cụm."""
     if len(clusters) == 0 or int(clusters.max()) < 0 or sub_embs is None:
@@ -434,12 +474,17 @@ def _name_clusters_ctfidf(
         rep_titles = " || ".join((titles[i][:89] + "…") if len(titles[i]) > 90 else titles[i] for i in top)
         s_vals = s_seminal_strict[m_idx]
         mean_s = float(np.nanmean(s_vals)) if np.isfinite(s_vals).any() else float("nan")
+        n_corp = int(in_corpus[m_idx].sum()) if in_corpus is not None else int(len(m_idx))
+        n_elig = int(eligible_mask[m_idx].sum()) if eligible_mask is not None else int(np.isfinite(s_vals).sum())
         rows.append(
             {
                 "cluster": int(j),
                 "size": int(len(m_idx)),
+                "n_corpus": n_corp,
+                "n_eligible": n_elig,
                 "year_median": float(np.nanmedian(years[m_idx])) if np.isfinite(years[m_idx]).any() else float("nan"),
                 "suggested_name": " / ".join(terms[:3]) if terms else f"Cluster {j}",
+                "final_name": str(cluster_names_map.get(int(j), "")) if cluster_names_map else "",
                 "keywords": ", ".join(terms),
                 "representative_titles": rep_titles,
                 "mean_S_seminal": mean_s,
@@ -469,9 +514,14 @@ def _compute_diagnostics(out_df: pd.DataFrame, obs_year: int, later_papers: np.n
         "pagerank",
         "hits_authority",
         "k_core",
+        "breadth",
+        "breadth_venue",
+        "breadth_entropy",
         "longevity",
         "desc_3hop",
         "credit_evidence",
+        "A_score_strict",
+        "F_score_strict",
         "S_seminal_strict",
         "S_seminal_cohort_strict",
     ):
@@ -482,6 +532,56 @@ def _compute_diagnostics(out_df: pd.DataFrame, obs_year: int, later_papers: np.n
     age_bias_rho["S_window_strict"] = _safe_spearman(
         yrs[win_mask], out_df["S_window_strict"].to_numpy(dtype=np.float64)[win_mask]
     )
+
+    long_vals = out_df["longevity"].to_numpy(dtype=np.float64)
+    max_longevity_all = float(np.nanmax(long_vals)) if len(long_vals) else 0.0
+    max_longevity_eligible = float(np.nanmax(long_vals[el_mask])) if bool(el_mask.any()) else 0.0
+
+    summary_cols = [
+        "in_degree",
+        "pagerank",
+        "hits_authority",
+        "k_core",
+        "breadth",
+        "breadth_venue",
+        "longevity",
+        "desc_3hop",
+        "credit_evidence",
+        "A_score_strict",
+        "F_score_strict",
+        "S_seminal_strict",
+        "S_seminal_cohort_strict",
+        "S_window_strict",
+    ]
+    metric_summary: Dict[str, Dict[str, Optional[float]]] = {}
+    for col in summary_cols:
+        mask_use = win_mask if col == "S_window_strict" else el_mask
+        vals = out_df[col].to_numpy(dtype=np.float64)[mask_use]
+        vals = vals[np.isfinite(vals)]
+        if len(vals) > 0:
+            metric_summary[col] = {
+                "n": int(len(vals)),
+                "mean": float(vals.mean()),
+                "median": float(np.median(vals)),
+                "p90": float(np.percentile(vals, 90)),
+                "p99": float(np.percentile(vals, 99)),
+                "max": float(vals.max()),
+            }
+        else:
+            metric_summary[col] = {"n": 0, "mean": None, "median": None, "p90": None, "p99": None, "max": None}
+
+    mat_cols = [
+        "in_degree", "pagerank", "hits_authority", "k_core",
+        "breadth", "longevity", "desc_3hop", "credit_evidence",
+        "A_score_strict", "F_score_strict",
+        "S_seminal_strict", "S_seminal_cohort_strict", "S_window_strict",
+    ]
+    spearman_matrix: Dict[str, Dict[str, Optional[float]]] = {}
+    el_arrays = {c: out_df[c].to_numpy(dtype=np.float64)[el_mask] for c in mat_cols}
+    for c1 in mat_cols:
+        spearman_matrix[c1] = {}
+        for c2 in mat_cols:
+            spearman_matrix[c1][c2] = 1.0 if c1 == c2 else _safe_spearman(el_arrays[c1], el_arrays[c2])
 
     top100_stats: Dict[str, Dict[str, Optional[float]]] = {}
     for col in ("S_seminal_strict", "S_seminal_cohort_strict", "S_window_strict"):
@@ -514,8 +614,12 @@ def _compute_diagnostics(out_df: pd.DataFrame, obs_year: int, later_papers: np.n
         "n_eligible": int(el_mask.sum()),
         "n_window_strict": int(win_mask.sum()),
         "eligible_median_year": float(np.median(yrs[el_mask])) if bool(el_mask.any()) else None,
+        "max_longevity_all": max_longevity_all,
+        "max_longevity_eligible": max_longevity_eligible,
         "spearman_A_F": spearman_af,
         "age_bias_rho": age_bias_rho,
+        "metric_summary": metric_summary,
+        "spearman_matrix": spearman_matrix,
         "top100_age_stats": top100_stats,
         "desc_saturation": sat_stats,
         "pct_eligible_desc_zero": pct_desc_zero,
@@ -555,10 +659,23 @@ def compute_f3_scores(
     n_clusters_cfg = f3_cfg.get("n_clusters", 20)
     n_clusters = int(n_clusters_cfg) if n_clusters_cfg is not None else None
     min_cluster_size = int(f3_cfg.get("min_cluster_size", 10))
+    cluster_min_abstract_len = int(f3_cfg.get("cluster_min_abstract_len", 50))
     survey_p_thresh = float(f3_cfg.get("survey_prob_thresh", 0.50))
     survey_min_out = int(f3_cfg.get("survey_min_out_deg", 15))
     survey_penalty = float(f3_cfg.get("survey_penalty", 0.50))
     seed = int(cfg.get("seed", 42))
+
+    LOGGER.info(
+        "F3 Config: obs_year=%d | k=%s | min_age=%d | min_citers=%d | min_cohort=%d | cluster_min_abs=%d | window_years=%d | w_auth=%.2f",
+        int(obs_year),
+        str(n_clusters),
+        min_age,
+        min_citers,
+        min_cohort,
+        cluster_min_abstract_len,
+        window_years,
+        w_auth,
+    )
 
     # Tự nạp embeddings nếu chưa truyền vào và file tồn tại
     if embeddings is None:
@@ -599,7 +716,15 @@ def compute_f3_scores(
     k_core = compute_kcore_undirected(m, cite_src, cite_dst) if use_kcore else np.zeros(m, dtype=np.int32)
 
     # 2. Phân cụm chủ đề trên snapshot (phục vụ cohort year x cluster & breadth phụ)
-    clusters, cluster_info = _cluster_snapshot(sub_nodes, sub_embs, n_clusters, min_cluster_size, seed)
+    clusters, cluster_info = _cluster_snapshot(
+        sub_nodes,
+        sub_embs,
+        n_clusters,
+        min_cluster_size,
+        seed,
+        min_abstract_len=cluster_min_abstract_len,
+        obs_year=obs_year,
+    )
 
     # 3. Nối tín hiệu F1 (P_survey_oof, w_salience_oof, is_strong_edge)
     years_local = sub_nodes["year"].to_numpy(dtype=np.int32)
@@ -650,15 +775,20 @@ def compute_f3_scores(
 
     breadth_main = breadth_disp if (sub_embs is not None and bool(has_emb.any())) else breadth_venue.astype(np.float64)
 
-    # Longevity: số năm phân biệt có trích dẫn (trên F_flow) + span năm
+    # Longevity: số năm phân biệt SAU năm xuất bản có trích dẫn (trên F_flow) + span năm
     if len(flow_src) > 0:
-        long_df = pd.DataFrame({"u": flow_src, "y": years_local[flow_dst]}).drop_duplicates()
-        longevity = np.bincount(long_df["u"].to_numpy(dtype=np.int64), minlength=m).astype(np.float32)
-        max_y_df = long_df.groupby("u")["y"].max()
-        max_citing_year = years_local.copy()
-        idx_u = max_y_df.index.to_numpy(dtype=np.int64)
-        max_citing_year[idx_u] = np.maximum(max_citing_year[idx_u], max_y_df.to_numpy(dtype=np.int32))
-        longevity_span = np.maximum(0, max_citing_year - years_local).astype(np.float32)
+        is_after = years_local[flow_dst] > years_local[flow_src]
+        if bool(is_after.any()):
+            long_df = pd.DataFrame({"u": flow_src[is_after], "y": years_local[flow_dst][is_after]}).drop_duplicates()
+            longevity = np.bincount(long_df["u"].to_numpy(dtype=np.int64), minlength=m).astype(np.float32)
+            max_y_df = long_df.groupby("u")["y"].max()
+            max_citing_year = years_local.copy()
+            idx_u = max_y_df.index.to_numpy(dtype=np.int64)
+            max_citing_year[idx_u] = np.maximum(max_citing_year[idx_u], max_y_df.to_numpy(dtype=np.int32))
+            longevity_span = np.maximum(0, max_citing_year - years_local).astype(np.float32)
+        else:
+            longevity = np.zeros(m, dtype=np.float32)
+            longevity_span = np.zeros(m, dtype=np.float32)
     else:
         longevity = np.zeros(m, dtype=np.float32)
         longevity_span = np.zeros(m, dtype=np.float32)
@@ -697,13 +827,18 @@ def compute_f3_scores(
         else:
             breadth_w = np.zeros(m, dtype=np.float64)
 
-    # 6. Phân trạng thái đủ điều kiện (eligible)
+    # 6. Phân trạng thái đủ điều kiện (eligible) - chỉ xếp hạng paper in_corpus
+    in_corpus = sub_nodes["in_corpus"].to_numpy(dtype=bool) if "in_corpus" in sub_nodes.columns else np.ones(m, dtype=bool)
     has_year = years_local > 0
     age = obs_year - years_local
     status = np.where(
-        ~has_year,
-        "no_year",
-        np.where(age < min_age, "too_recent", np.where(in_degree < min_citers, "low_evidence", "eligible")),
+        ~in_corpus,
+        "outside",
+        np.where(
+            ~has_year,
+            "no_year",
+            np.where(age < min_age, "too_recent", np.where(in_degree < min_citers, "low_evidence", "eligible")),
+        ),
     )
     eff_min_age = min_age
     eff_min_citers = min_citers
@@ -713,12 +848,16 @@ def compute_f3_scores(
         eff_min_citers = 1
         eff_min_cohort = max(3, min(min_cohort, max(3, m // 10)))
         status = np.where(
-            ~has_year,
-            "no_year",
-            np.where(age < eff_min_age, "too_recent", np.where(in_degree < eff_min_citers, "low_evidence", "eligible")),
+            ~in_corpus,
+            "outside",
+            np.where(
+                ~has_year,
+                "no_year",
+                np.where(age < eff_min_age, "too_recent", np.where(in_degree < eff_min_citers, "low_evidence", "eligible")),
+            ),
         )
 
-    base = status == "eligible"
+    base = (status == "eligible") & in_corpus
 
     # 7. Tính điểm strict trên nhóm eligible (NaN ngoài base)
     w_in = float(auth_w.get("in_deg", 0.20))
@@ -781,9 +920,9 @@ def compute_f3_scores(
             r_vals = pd.Series(np.where(sel, s_cohort_strict, np.nan)).groupby(keys).rank(ascending=False, pct=True).to_numpy()
             cohort_rank_pct[sel] = r_vals[sel]
 
-    # S_window_strict: thuần 5 chỉ số trong cửa sổ (year, year + W], chỉ chấm bài đủ cửa sổ
-    window_eligible = has_year & (years_local + window_years <= obs_year)
-    base_w = window_eligible & (window_in_deg >= eff_min_citers)
+    # S_window_strict: thuần 5 chỉ số trong cửa sổ (year, year + W], chỉ chấm bài đủ cửa sổ trong corpus
+    window_eligible = in_corpus & has_year & (years_local + window_years <= obs_year)
+    base_w = window_eligible & (window_in_deg >= eff_min_citers) & in_corpus
     aw_strict = _weighted_mean_pct(
         [_pct_global(window_in_deg, base_w), _pct_global(strong_indeg_w, base_w)],
         [0.5, 0.5],
@@ -831,7 +970,7 @@ def compute_f3_scores(
     )
 
     # S_window downstream: bài chưa đủ W năm nhưng có >= eff_min_citers trong cửa sổ được chấm phân vị trong cùng năm
-    recent_w_mask = (~window_eligible) & has_year & (window_in_deg >= eff_min_citers)
+    recent_w_mask = in_corpus & (~window_eligible) & has_year & (window_in_deg >= eff_min_citers)
     s_window_recent = np.full(m, np.nan, dtype=np.float64)
     if bool(recent_w_mask.any()):
         aw_rec = _weighted_mean_pct(
@@ -884,6 +1023,7 @@ def compute_f3_scores(
             "year": years_local,
             "venue": venues_local,
             "obs_year": int(obs_year),
+            "in_corpus": in_corpus.astype(bool),
             "cluster": clusters.astype(np.int32),
             "status": pd.Series(status, dtype=str),
             "cohort_level": pd.Series(cohort_level, dtype=str),
@@ -930,7 +1070,10 @@ def evaluate_tier1_tot(f3_df: pd.DataFrame, tot_df: pd.DataFrame) -> Dict[str, A
     """Đánh giá Ground Truth Tầng 1: Test-of-Time Awards (Recall@K, MRR, Mean Percentile)."""
     if len(tot_df) == 0:
         return {"status": "empty_template"}
-    matched = tot_df.merge(f3_df[["norm_title", "paper_id"]], on="norm_title", how="inner")
+    if "paper_id" in tot_df.columns and tot_df["paper_id"].notna().all():
+        matched = tot_df[["paper_id"]].merge(f3_df[["paper_id"]], on="paper_id", how="inner")
+    else:
+        matched = tot_df.merge(f3_df[["norm_title", "paper_id"]], on="norm_title", how="inner")
     gold_ids = set(matched["paper_id"].astype(str).tolist())
     if not gold_ids:
         return {"status": "no_matches"}
@@ -952,7 +1095,10 @@ def evaluate_tier2_best_papers(f3_df: pd.DataFrame, best_df: pd.DataFrame) -> Di
     """Đánh giá Ground Truth Tầng 2: Best/Outstanding Papers trên S_window."""
     if len(best_df) == 0:
         return {"status": "empty_template"}
-    matched = best_df.merge(f3_df[["norm_title", "paper_id", "year"]], on=["norm_title", "year"], how="inner")
+    if "paper_id" in best_df.columns and best_df["paper_id"].notna().all():
+        matched = best_df[["paper_id"]].merge(f3_df[["paper_id"]], on="paper_id", how="inner")
+    else:
+        matched = best_df.merge(f3_df[["norm_title", "paper_id", "year"]], on=["norm_title", "year"], how="inner")
     gold_ids = set(matched["paper_id"].astype(str).tolist())
     if not gold_ids:
         return {"status": "no_matches"}
@@ -981,11 +1127,18 @@ def evaluate_tier3_oral_vs_poster(
     """
     if len(oral_poster_df) == 0:
         return {"status": "empty_template"}
-    merged = oral_poster_df.merge(
-        f3_df[["norm_title", "year", score_col, "in_degree", "pagerank"]],
-        on=["norm_title", "year"],
-        how="inner",
-    )
+    if "paper_id" in oral_poster_df.columns and oral_poster_df["paper_id"].notna().all():
+        merged = oral_poster_df.merge(
+            f3_df[["paper_id", score_col, "in_degree", "pagerank"]],
+            on="paper_id",
+            how="inner",
+        )
+    else:
+        merged = oral_poster_df.merge(
+            f3_df[["norm_title", "year", score_col, "in_degree", "pagerank"]],
+            on=["norm_title", "year"],
+            how="inner",
+        )
     if len(merged) == 0:
         return {"status": "no_matches"}
 
@@ -1232,6 +1385,86 @@ def train_future_growth_models(
     }
 
 
+def _compute_edge_evidence_stats(
+    sub_flow: pd.DataFrame,
+    f1_edge_df: pd.DataFrame,
+) -> Dict[str, Any]:
+    """Thống kê độ phủ, tỷ lệ dương, phân bố số tín hiệu và tương quan giữa s1/s2/s3 trên G_flow."""
+    n_edges = int(len(sub_flow))
+    if n_edges == 0 or len(f1_edge_df) == 0:
+        return {"n_edges_flow": n_edges, "status": "empty"}
+
+    want_cols = [
+        c for c in (
+            "src_idx", "dst_idx", "s1", "s2", "s3", "silver_label",
+            "is_strong_edge", "E2_s1_ref_pct", "E6_term_overlap",
+            "E10_bib_jaccard", "E15_n_avail_signals",
+        )
+        if c in f1_edge_df.columns
+    ]
+    merged = sub_flow[["src_idx", "dst_idx"]].merge(
+        f1_edge_df[want_cols], on=["src_idx", "dst_idx"], how="left"
+    )
+
+    stats: Dict[str, Any] = {"n_edges_flow": n_edges}
+    if all(c in merged.columns for c in ("s1", "s2", "s3")):
+        s1 = merged["s1"].fillna(-1).to_numpy(dtype=np.int32)
+        s2 = merged["s2"].fillna(-1).to_numpy(dtype=np.int32)
+        s3 = merged["s3"].fillna(-1).to_numpy(dtype=np.int32)
+
+        sig_summary: Dict[str, Dict[str, Any]] = {}
+        for name, arr in (("s1", s1), ("s2", s2), ("s3", s3)):
+            avail = arr >= 0
+            n_av = int(avail.sum())
+            n_pos = int((arr == 1).sum())
+            sig_summary[name] = {
+                "n_avail": n_av,
+                "coverage": float(n_av / max(n_edges, 1)),
+                "n_pos": n_pos,
+                "pos_rate_given_avail": float(n_pos / max(n_av, 1)) if n_av > 0 else 0.0,
+            }
+        stats["signals"] = sig_summary
+
+        n_pos_vec = (s1 == 1).astype(np.int32) + (s2 == 1).astype(np.int32) + (s3 == 1).astype(np.int32)
+        stats["n_pos_counts"] = {
+            str(k): int((n_pos_vec == k).sum()) for k in (0, 1, 2, 3)
+        }
+        if "E15_n_avail_signals" in merged.columns:
+            av_vec = merged["E15_n_avail_signals"].fillna(0).to_numpy(dtype=np.int32)
+            stats["n_avail_counts"] = {
+                str(int(k)): int(v) for k, v in pd.Series(av_vec).value_counts().sort_index().items()
+            }
+
+    if "silver_label" in merged.columns:
+        sl = merged["silver_label"].fillna(-1).to_numpy(dtype=np.int32)
+        stats["tier_counts"] = {
+            "strong_silver2": int((sl == 2).sum()),
+            "mid_silver1": int((sl == 1).sum()),
+            "weak_silver0": int((sl == 0).sum()),
+        }
+    if "is_strong_edge" in merged.columns:
+        st = merged["is_strong_edge"].fillna(False).to_numpy(dtype=bool)
+        stats["n_is_strong_edge"] = int(st.sum())
+        stats["is_strong_edge_rate"] = float(st.mean())
+
+    corr_cols: Dict[str, np.ndarray] = {}
+    if all(c in merged.columns for c in ("s1", "s2", "s3")):
+        corr_cols["s1"] = np.where(merged["s1"].to_numpy() >= 0, merged["s1"].to_numpy(dtype=np.float64), np.nan)
+        corr_cols["s2"] = np.where(merged["s2"].to_numpy() >= 0, merged["s2"].to_numpy(dtype=np.float64), np.nan)
+        corr_cols["s3"] = np.where(merged["s3"].to_numpy() >= 0, merged["s3"].to_numpy(dtype=np.float64), np.nan)
+    for c in ("E2_s1_ref_pct", "E10_bib_jaccard", "E6_term_overlap"):
+        if c in merged.columns:
+            corr_cols[c] = merged[c].to_numpy(dtype=np.float64)
+
+    spearman_sigs: Dict[str, Dict[str, Optional[float]]] = {}
+    for c1, a1 in corr_cols.items():
+        spearman_sigs[c1] = {}
+        for c2, a2 in corr_cols.items():
+            spearman_sigs[c1][c2] = 1.0 if c1 == c2 else _safe_spearman(a1, a2)
+    stats["spearman_signals"] = spearman_sigs
+    return stats
+
+
 def run_f3_pipeline(cfg: Dict[str, Any]) -> Dict[str, Any]:
     """Chạy F3 tại các mốc T, xuất chẩn đoán nội sinh, kiểm chứng Ground Truth 3 tầng và nhánh ML."""
     ensure_dirs(cfg)
@@ -1252,8 +1485,21 @@ def run_f3_pipeline(cfg: Dict[str, Any]) -> Dict[str, Any]:
     emb_path = processed_dir / "embeddings_specter128.npy"
     embeddings = np.load(emb_path) if emb_path.exists() else None
 
-    eval_years = [int(y) for y in cfg["temporal"].get("f3_eval_years", [2021, 2023, 2026])]
+    eval_years = [int(y) for y in cfg["temporal"].get("f3_eval_years", [2021, 2023, 2025])]
     scores_by_year: Dict[int, pd.DataFrame] = {}
+
+    cluster_names_map: Dict[int, str] = {}
+    cnames_path_cfg = cfg["f3"].get("cluster_names_path")
+    if cnames_path_cfg:
+        cnames_path = Path(cnames_path_cfg)
+        if cnames_path.exists():
+            cn_df = pd.read_csv(cnames_path)
+            if "cluster" in cn_df.columns and "final_name" in cn_df.columns:
+                for row in cn_df.itertuples(index=False):
+                    nm = str(getattr(row, "final_name", "") or "").strip()
+                    if nm and nm.lower() != "nan":
+                        cluster_names_map[int(row.cluster)] = nm
+                LOGGER.info("F3: Đã nạp %d tên cụm từ %s.", len(cluster_names_map), cnames_path)
 
     for obs_y in eval_years:
         f3_df = compute_f3_scores(
@@ -1266,6 +1512,8 @@ def run_f3_pipeline(cfg: Dict[str, Any]) -> Dict[str, Any]:
             cfg=cfg,
             embeddings=embeddings,
         )
+        if cluster_names_map:
+            f3_df["cluster_name"] = f3_df["cluster"].map(cluster_names_map).fillna("")
         out_path = processed_dir / f"f3_scores_{obs_y}.parquet"
         f3_df.to_parquet(out_path, index=False)
         scores_by_year[obs_y] = f3_df
@@ -1275,21 +1523,65 @@ def run_f3_pipeline(cfg: Dict[str, Any]) -> Dict[str, Any]:
     latest_df = scores_by_year[latest_year]
     cluster_info = latest_df.attrs.get("cluster_info", {})
 
-    # Đặt tên cụm & lưu f3_clusters.csv cho mốc mới nhất
+    # Đặt tên cụm & lưu f3_clusters.csv + cluster_assignments.csv cho mốc mới nhất
     sub_nodes_latest = nodes_df[nodes_df["year"] <= latest_year].sort_values("node_idx").reset_index(drop=True)
     if embeddings is not None and len(sub_nodes_latest) > 0 and len(embeddings) > int(sub_nodes_latest["node_idx"].max()):
         sub_embs_latest = embeddings[sub_nodes_latest["node_idx"].to_numpy(dtype=np.int64)]
     else:
         sub_embs_latest = None
+    in_corpus_latest = latest_df["in_corpus"].to_numpy(dtype=bool)
+    el_latest = (latest_df["status"] == "eligible").to_numpy()
     clusters_tab = _name_clusters_ctfidf(
         sub_nodes=sub_nodes_latest,
         clusters=latest_df["cluster"].to_numpy(dtype=np.int32),
         sub_embs=sub_embs_latest,
         s_seminal_strict=latest_df["S_seminal_strict"].to_numpy(dtype=np.float64),
+        top_terms=15,
+        in_corpus=in_corpus_latest,
+        eligible_mask=el_latest,
+        cluster_names_map=cluster_names_map,
     )
     if len(clusters_tab) > 0:
         clusters_tab.to_csv(artifacts_dir / "f3_clusters.csv", index=False)
         LOGGER.info("F3: Đã lưu %d cụm vào artifacts/f3_clusters.csv.", len(clusters_tab))
+
+    assign_cols = ["node_idx", "paper_id", "year", "in_corpus", "cluster"]
+    if "cluster_name" in latest_df.columns:
+        assign_cols.append("cluster_name")
+    latest_df[assign_cols].to_csv(artifacts_dir / "cluster_assignments.csv", index=False)
+
+    # Thống kê corpus & bằng chứng cạnh cho mốc mới nhất
+    _, sub_cite_latest = filter_graph_by_year(nodes_df, edges_cite_df, latest_year, "src_idx", "dst_idx", "node_idx")
+    _, sub_flow_latest = filter_graph_by_year(nodes_df, edges_flow_df, latest_year, "src_idx", "dst_idx", "node_idx")
+
+    if "abstract" in sub_nodes_latest.columns:
+        abs_lens_latest = sub_nodes_latest["abstract"].fillna("").astype(str).str.strip().str.len().to_numpy()
+    else:
+        abs_lens_latest = np.zeros(len(sub_nodes_latest), dtype=np.int32)
+    has_abs_20 = (
+        sub_nodes_latest["has_abstract"].to_numpy(dtype=bool)
+        if "has_abstract" in sub_nodes_latest.columns
+        else (abs_lens_latest >= 20)
+    )
+    has_refs_latest = (
+        sub_nodes_latest["has_refs"].to_numpy(dtype=bool)
+        if "has_refs" in sub_nodes_latest.columns
+        else np.zeros(len(sub_nodes_latest), dtype=bool)
+    )
+    corpus_stats = {
+        "n_nodes_snapshot": int(len(sub_nodes_latest)),
+        "n_corpus": int(in_corpus_latest.sum()),
+        "n_outside": int((~in_corpus_latest).sum()),
+        "n_corpus_has_abs_20": int((in_corpus_latest & has_abs_20).sum()),
+        "n_corpus_has_abs_50": int((in_corpus_latest & (abs_lens_latest >= 50)).sum()),
+        "n_corpus_has_year": int((in_corpus_latest & (sub_nodes_latest["year"].to_numpy() > 0)).sum()),
+        "n_corpus_has_refs": int((in_corpus_latest & has_refs_latest).sum()),
+        "n_edges_cite_snapshot": int(len(sub_cite_latest)),
+        "n_edges_flow_snapshot": int(len(sub_flow_latest)),
+        "n_eligible_global": int(el_latest.sum()),
+        "n_eligible_window": int(np.isfinite(latest_df["S_window_strict"].to_numpy(dtype=np.float64)).sum()),
+    }
+    edge_evidence_stats = _compute_edge_evidence_stats(sub_flow_latest, f1_edge_df)
 
     # Chẩn đoán nội sinh (age-bias, bão hòa descendants, A-F correlation, quadrant)
     yrs_latest = latest_df["year"].to_numpy(dtype=np.int32)
@@ -1299,11 +1591,40 @@ def run_f3_pipeline(cfg: Dict[str, Any]) -> Dict[str, Any]:
     if len(ys_sorted) > 0:
         later_papers[has_y] = len(ys_sorted) - np.searchsorted(ys_sorted, yrs_latest[has_y], side="right")
     diagnostics = _compute_diagnostics(latest_df, latest_year, later_papers)
+    diagnostics["corpus_stats"] = corpus_stats
     LOGGER.info(
-        "F3 Diagnostics (%d): eligible=%d | spearman(A,F)=%s | rho_age(S_sem)=%s | rho_age(cohort)=%s | rho_age(win)=%s",
+        "F3 Corpus (%d): nodes=%d (corpus=%d, outside=%d) | abs>=20=%d | abs>=50=%d | has_year=%d | G_cite=%d | G_flow=%d | max_longevity=%d",
+        latest_year,
+        corpus_stats["n_nodes_snapshot"],
+        corpus_stats["n_corpus"],
+        corpus_stats["n_outside"],
+        corpus_stats["n_corpus_has_abs_20"],
+        corpus_stats["n_corpus_has_abs_50"],
+        corpus_stats["n_corpus_has_year"],
+        corpus_stats["n_edges_cite_snapshot"],
+        corpus_stats["n_edges_flow_snapshot"],
+        int(diagnostics["max_longevity_all"]),
+    )
+    if "signals" in edge_evidence_stats:
+        sigs = edge_evidence_stats["signals"]
+        tc = edge_evidence_stats.get("tier_counts", {})
+        LOGGER.info(
+            "F3 Edge Evidence (%d): G_flow=%d | s1 pos=%d (%.1f%%) | s2 avail=%d pos=%d (%.1f%%) | s3 pos=%d (%.1f%%) | strong=%d mid=%d weak=%d",
+            latest_year,
+            edge_evidence_stats["n_edges_flow"],
+            sigs["s1"]["n_pos"], 100.0 * sigs["s1"]["pos_rate_given_avail"],
+            sigs["s2"]["n_avail"], sigs["s2"]["n_pos"], 100.0 * sigs["s2"]["pos_rate_given_avail"],
+            sigs["s3"]["n_pos"], 100.0 * sigs["s3"]["pos_rate_given_avail"],
+            tc.get("strong_silver2", 0), tc.get("mid_silver1", 0), tc.get("weak_silver0", 0),
+        )
+    LOGGER.info(
+        "F3 Diagnostics (%d): eligible=%d | win_eligible=%d | cohort=%s | spearman(A,F)=%s | rho_age(breadth)=%s | rho_age(S_sem)=%s | rho_age(cohort)=%s | rho_age(win)=%s",
         latest_year,
         diagnostics["n_eligible"],
+        diagnostics["n_window_strict"],
+        diagnostics["cohort_level_counts"],
         f"{diagnostics['spearman_A_F']:.3f}" if diagnostics["spearman_A_F"] is not None else "n/a",
+        f"{diagnostics['age_bias_rho']['breadth']:+.3f}" if diagnostics["age_bias_rho"].get("breadth") is not None else "n/a",
         f"{diagnostics['age_bias_rho']['S_seminal_strict']:+.3f}" if diagnostics["age_bias_rho"]["S_seminal_strict"] is not None else "n/a",
         f"{diagnostics['age_bias_rho']['S_seminal_cohort_strict']:+.3f}" if diagnostics["age_bias_rho"]["S_seminal_cohort_strict"] is not None else "n/a",
         f"{diagnostics['age_bias_rho']['S_window_strict']:+.3f}" if diagnostics["age_bias_rho"]["S_window_strict"] is not None else "n/a",
@@ -1334,6 +1655,7 @@ def run_f3_pipeline(cfg: Dict[str, Any]) -> Dict[str, Any]:
         "latest_n_nodes": int(len(latest_df)),
         "latest_n_surveys": int(latest_df["is_survey"].sum()),
         "cluster_quality": cluster_info,
+        "edge_evidence_stats": edge_evidence_stats,
         "diagnostics": diagnostics,
         "tier1_test_of_time": tier1,
         "tier2_best_papers": tier2,

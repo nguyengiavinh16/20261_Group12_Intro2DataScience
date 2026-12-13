@@ -13,8 +13,8 @@ seed: 42
 temporal:
   T_train: 2021
   T_val: 2023
-  T_obs: 2026
-  f3_eval_years: [2021, 2023, 2026]
+  T_obs: 2025
+  f3_eval_years: [2021, 2023, 2025]
 
 f0:
   min_abstract_len: 20
@@ -57,6 +57,8 @@ f3:
   core_hops: 3
   n_clusters: 20
   min_cluster_size: 10
+  cluster_min_abstract_len: 50
+  cluster_names_path: "artifacts/f3_cluster_names_final.csv"
   survey_prob_thresh: 0.50
   survey_min_out_deg: 15
   survey_penalty: 0.50
